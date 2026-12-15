@@ -1,0 +1,244 @@
+/* AI drawer + the diff screen it opens. Palette follows settingsPanel.css. */
+
+.ai-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 420px;
+  background: #23201b;
+  border-left: 0.5px solid #383530;
+  display: flex;
+  flex-direction: column;
+  z-index: 1900;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+}
+
+.ai-header {
+  padding: 12px 14px;
+  border-bottom: 0.5px solid #383530;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ccc;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* The two jobs of the drawer — editing the text it was opened on, asking the vault. */
+.ai-tabs { flex: 1; display: flex; gap: 2px; }
+.ai-tab {
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  color: #777;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.ai-tab:hover { color: #ccc; }
+.ai-tab.is-on { color: #d8902a; background: rgba(164, 101, 0, 0.15); }
+
+/* Both tabs stay mounted; the hidden one keeps its state. */
+.ai-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ai-pane[hidden] { display: none; }
+.ai-model { color: #666; font-size: 11px; font-weight: 400; font-family: monospace; }
+
+.ai-icon-btn {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  color: #777;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 0;
+}
+.ai-icon-btn:hover { color: #ddd; background: #2f2c27; }
+
+/* Which model answers — at the foot, away from the close button. */
+.ai-footer {
+  padding: 6px 14px;
+  border-top: 0.5px solid #2f2c27;
+  color: #666;
+  font-size: 11px;
+}
+
+.ai-source { border-bottom: 0.5px solid #2f2c27; padding: 8px 14px; max-height: 130px; overflow: auto; }
+.ai-source-label,
+.ai-diff-count { color: #666; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
+.ai-source-text {
+  margin: 4px 0 0;
+  color: #888;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ai-body { flex: 1; overflow: auto; padding: 12px 14px; }
+.ai-output {
+  margin: 0;
+  color: #ddd;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ai-caret { color: #4aa96c; }
+
+.ai-error { color: #e07a7a; font-size: 12px; white-space: pre-wrap; }
+.ai-error-hint { color: #888; margin-top: 6px; }
+/* Why the rewrite button is off: the answer came back unfinished. */
+.ai-note { color: #c9a227; font-size: 11.5px; line-height: 1.4; padding: 8px 14px 0; }
+
+.ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+  border-top: 0.5px solid #383530;
+}
+
+.ai-btn {
+  background: #2f2c27;
+  border: 0.5px solid #3f3c37;
+  color: #ccc;
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ai-btn:hover:not(:disabled) { background: #383530; }
+.ai-btn:disabled { opacity: 0.4; cursor: default; }
+.ai-btn--primary { background: var(--green-dim, #2f6b47); border-color: var(--green, #4aa96c); color: #e7f6ec; }
+.ai-btn--cancel { color: #888; }
+
+.ai-custom { padding: 10px 14px; border-top: 0.5px solid #2f2c27; }
+.ai-custom-input {
+  width: 100%;
+  background: #1c1914;
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  color: #ddd;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.ai-custom-input:focus { border-color: #a46500; }
+.ai-presets { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.ai-chip {
+  background: none;
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  color: #888;
+  font-size: 11px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+.ai-chip:hover { color: #ccc; border-color: #5a5752; }
+
+/* Edit tab: tick any of the points, add your own words, Submit. */
+.ai-points { padding: 10px 14px; border-bottom: 0.5px solid #2f2c27; }
+.ai-points .ai-presets { margin: 0 0 8px; }
+.ai-points .ai-chip { font-size: 12px; padding: 4px 10px; }
+.ai-chip.is-on { color: #d8902a; border-color: #a46500; background: rgba(164, 101, 0, 0.12); }
+.ai-submit-row { display: flex; gap: 6px; }
+.ai-submit-row .ai-custom-input { flex: 1; width: auto; }
+
+/* ── Diff screen ── */
+.ai-diff-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2100;
+  backdrop-filter: blur(2px);
+}
+
+.ai-diff-panel {
+  background: #23201b;
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  width: 720px;
+  max-width: 90%;
+  max-height: 80%;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.ai-diff-header {
+  padding: 12px 16px;
+  border-bottom: 0.5px solid #383530;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #ccc;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-diff-body { flex: 1; overflow: auto; padding: 10px 16px; font-size: 12.5px; }
+.ai-diff-body:focus { outline: none; } /* it takes the keys on open (AiDiffView) */
+.ai-diff-body pre { margin: 0; white-space: pre-wrap; word-break: break-word; line-height: 1.45; }
+.ai-diff-same { color: #777; }
+
+.ai-diff-hunk {
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  margin: 6px 0;
+  padding: 6px 8px;
+  background: #1e1b16;
+}
+.ai-diff-hunk--on { border-color: var(--green-dim, #2f6b47); }
+.ai-diff-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #888;
+  font-size: 11px;
+  margin-bottom: 4px;
+  cursor: pointer;
+}
+.ai-diff-old { color: #e07a7a; }
+.ai-diff-new { color: var(--green, #4aa96c); }
+
+.ai-diff-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 0.5px solid #383530;
+}
+.ai-diff-count { flex: 1; }
+
+/* ── Research drawer ── */
+.ai-hint { color: #666; font-size: 12px; line-height: 1.5; }
+.ai-turn { margin-bottom: 16px; }
+.ai-question { color: #ccc; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+.ai-activity { color: #666; font-size: 11.5px; font-family: monospace; margin: 1px 0; }
+.ai-answer {
+  color: #ddd;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-top: 4px;
+}
+.ai-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--green, #4aa96c);
+  font: inherit;
+  cursor: pointer;
+}
+.ai-btn--small { margin-top: 6px; padding: 3px 8px; font-size: 11px; }
+.ai-actions--inline { padding: 8px 0 0; border-top: none; }

@@ -1,0 +1,43 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Tauri
+src-tauri/target
+src-tauri/gen
+src-tauri/bin
+src-tauri/Cargo.lock.bak
+
+# Per-machine build counter (auto-stamped version, see scripts/stamp-version.mjs).
+# CI derives the build number from existing releases (BUILD_NUMBER env), not this file.
+scripts/.build-number.json
+
+# Environment — your own OAuth credentials (see .env.example); never committed.
+.env
+.env.local
+.env.*.local
+
+# OS
+Thumbs.db
+desktop.ini

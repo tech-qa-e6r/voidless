@@ -1,0 +1,2156 @@
+/* One green for the whole editor: "done / good news" next to the amber accent.
+   Used by the update banner, the finished progress bar and the saved dot. */
+:root {
+  /* One corner radius for every element the app draws (buttons, fields, menus,
+     modals, cards, chips, code, progress bars…) — change it here, it changes
+     everywhere. Scrollbars, sliders and round dots keep their own shape. */
+  --radius: 5px;
+  --green: #4aa96c;
+  --green-dim: #2f6b47;
+  --green-bg: #1e4630;
+  --green-text: #e7f6ec;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* No system focus rings: macOS WebKit rings a focused field or focusable block, and
+   CodeMirror draws a dotted outline round the focused editor — as focus moves between
+   the sidebar and the note they blink as stray lines along the edges. Fields show
+   focus with their own orange border instead. */
+input:focus,
+select:focus,
+textarea:focus,
+[tabindex]:focus,
+.cm-editor.cm-focused { outline: none; }
+
+html, body, #root {
+  /* Not 100%: the interface `zoom` on <html> multiplies that height by the zoom, so
+     the document ends up taller than the window and the page can scroll. --app-height
+     is already divided by the zoom and renders exactly one window tall. The fallback
+     covers the first paint, before the measurement lands. */
+  height: var(--app-height, 100%);
+  overflow: hidden;
+  background: #191611;
+  color: #d4d4d4;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.app {
+  display: flex;
+  /* --app-height is the window height measured in JS: plain vh is too tall under
+     CSS zoom on WebKit and would be double-counted on Chromium. The fallback covers
+     the first paint, before the measurement lands. */
+  height: var(--app-height, 100vh);
+  overflow: hidden;
+}
+
+/* ─── SIDEBAR ─── */
+.sidebar {
+  width: 190px;
+  min-width: 190px;
+  background: #1d1a15;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sidebar--hidden {
+  width: 0 !important;
+  min-width: 0 !important;
+}
+
+/* ─── SIDEBAR DIVIDER / RESIZE HANDLE ─── */
+.sidebar-divider {
+  width: 6px;
+  background: transparent;
+  cursor: col-resize;
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 0.5px solid transparent; /* line itself is drawn by .editor-pane; this only highlights on hover */
+  transition: border-color 0.15s;
+  z-index: 10;
+}
+.sidebar-divider:hover {
+  border-color: #494641;
+  background: rgba(255,255,255,0.02);
+}
+.sidebar-divider--collapsed {
+  cursor: default;
+  border-color: #27241f;
+}
+
+/* ─── VAULT TOOLS (sidebar foot) ─── */
+/* New kanban, habit-tracker and node files, file templates, Focus — under the file
+   list, which keeps whatever height is left. */
+.sidebar-tools {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 6px;
+  border-top: 0.5px solid #2a2722;
+}
+
+/* One button per tool: the caption alone, the description on hover. Two to a row;
+   a caption longer than half the width (a long translation, or a count beside it
+   in a narrow sidebar) takes the row alone rather than being cut. */
+.sidebar-tool {
+  flex: 1 1 calc(50% - 1.5px);
+  min-width: max-content;
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  color: #999;
+  background: #25221d;
+  border: 0.5px solid #33302b;
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.sidebar-tool:hover {
+  color: #a46500;
+  border-color: #a46500;
+}
+
+/* Laid over the button's right end, so it adds nothing to the width a caption
+   needs — "Templates 3" inline no longer fit half the sidebar. */
+.sidebar-tool-count {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  color: #a46500;
+}
+
+/* Same tone as the breadcrumb, not the sidebar it sits in: the transparent title
+   bar above shows the window background (#211e19 too), so the strip across the top
+   of the window reads as one band instead of breaking over the sidebar's 190px. */
+.sidebar-header {
+  padding: 0 4px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: #211e19;
+  border-bottom: 0.5px solid #2a2722;
+  flex-shrink: 0;
+}
+
+/* One icon button for both headers — the sidebar's and the editor's (panel toggles,
+   back/forward): 26px square, no box until hovered. */
+.sidebar-header button,
+.icon-btn {
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  color: #555;
+  border: none;
+  padding: 0;
+  border-radius: var(--radius);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s, background 0.15s;
+  flex-shrink: 0;
+}
+
+.sidebar-header button:hover,
+.icon-btn:hover:not(:disabled) {
+  color: #a46500;
+  background: #2a2722;
+}
+.icon-btn.is-open { color: #6e6e6e; }
+.icon-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* Settings sits at the far end of the header, away from the file actions. */
+.sidebar-header-end { margin-left: auto; }
+
+.toolbar-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+  margin: 0 1px;
+}
+
+/* Search */
+.search-bar {
+  padding: 6px 10px;
+  border-bottom: 0.5px solid #282520;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.search-bar input {
+  width: 100%;
+  background: #191611;
+  border: 0.5px solid #33302b;
+  border-radius: var(--radius);
+  padding: 5px 8px 5px 24px;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  color: #888;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.search-bar input:focus {
+  border-color: #a46500;
+  color: #d4d4d4;
+  background: #1f1c17;
+  box-shadow: 0 0 0 1px rgba(164, 101, 0, 0.2);
+}
+
+.search-bar input::placeholder { 
+  color: #444; 
+  text-transform: lowercase;
+  letter-spacing: 1px;
+}
+
+.search-bar-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex; /* an SVG now, not the ⌕ glyph — flex drops the line-box gap under it */
+  color: #555;
+  pointer-events: none;
+  transition: color 0.2s ease;
+}
+
+.search-bar input:focus + .search-bar-icon,
+.search-bar:focus-within .search-bar-icon {
+  color: #a46500;
+}
+
+/* New file input */
+/* Rename in place: the row keeps its twisty and icon, the name turns into a field.
+   Compact padding so the row doesn't grow taller than its neighbours. */
+.file-item.renaming { cursor: default; }
+
+.file-rename-form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.file-rename-form input {
+  width: 100%;
+  background: #292621;
+  border: 0.5px solid #a46500;
+  color: #d4d4d4;
+  padding: 1px 5px;
+  border-radius: var(--radius);
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+/* File list */
+.file-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+/* The list takes focus on every row click (tabIndex for keyboard nav); its focus
+   ring blinked as a line under the search box — the global rule at the top covers it,
+   the selected row shows position. */
+
+.file-list::-webkit-scrollbar { width: 3px; }
+.file-list::-webkit-scrollbar-track { background: transparent; }
+.file-list::-webkit-scrollbar-thumb { background: #33302b; border-radius: 2px; }
+
+.file-children {
+  position: relative;
+}
+
+/* Vertical nesting guide lines */
+.file-children::before {
+  content: '';
+  position: absolute;
+  left: calc(20px + var(--indent, 0) * 12px);
+  top: 0;
+  bottom: 0;
+  width: 0.5px;
+  background: #383530;
+  transition: background 0.2s;
+}
+
+.file-item:hover + .file-children::before,
+.file-children:hover::before {
+  background: #494641;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 14px;
+  cursor: pointer;
+  font-size: 12.5px;
+  color: #777;
+  user-select: none;
+  position: relative;
+  transition: background 0.1s, color 0.1s;
+}
+
+.file-item:hover { background: #27241f; color: #bbb; }
+
+.file-item.selected:not(.active) {
+  background: rgba(164, 101, 0, 0.1);
+  color: #ccc;
+}
+
+/* Open in a pane (split/tab) but not the active target → white text + subtle bar */
+.file-item.open:not(.active) {
+  color: #e6e6e6;
+}
+.file-item.open:not(.active)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  background: #5a5752;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.file-item.active {
+  background: #27241f;
+  color: #d4a555;
+}
+
+/* Brief pulse to point the user at a just-created/revealed item (e.g. a new folder) */
+@keyframes sidebar-flash {
+  0%, 100% { background: transparent; }
+  25%, 75% { background: rgba(164, 101, 0, 0.4); color: #e0a44d; }
+}
+.file-item.flash { animation: sidebar-flash 0.5s ease-in-out 2; }
+.file-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  background: #a46500;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.app.is-dragging {
+  cursor: grabbing !important;
+}
+
+.app.is-dragging * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+.app.is-dragging .file-item * {
+  pointer-events: none;
+}
+
+.drag-ghost {
+  position: fixed;
+  pointer-events: none;
+  background: #a46500;
+  color: white;
+  padding: 4px 10px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+  z-index: 10000;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.file-item.is-cut {
+  opacity: 0.4;
+}
+
+/* Files dragged in from Finder/Explorer: where a drop copies them (fileImport.ts). No
+   pointer events, so the folder rows under it still take the drag. */
+.file-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 48px;
+  box-shadow: inset 0 0 0 2px rgba(232, 180, 99, 0.55);
+}
+.file-drop-hint {
+  background: #25211b;
+  color: #e8b463;
+  border: 0.5px solid #4a4135;
+  border-radius: var(--radius);
+  padding: 8px 14px;
+  font-size: 13px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.file-item.drag-over {
+  background: rgba(164, 101, 0, 0.10) !important;
+  outline: 1px dashed rgba(164, 101, 0, 0.6);
+  outline-offset: -1px;
+}
+
+.file-item.drag-over * {
+  pointer-events: none;
+}
+
+/* Folders read as separate blocks: faint translucent frame around the row.
+   No left margin — the inline paddingLeft keeps icons aligned with file rows. */
+.file-item.directory {
+  color: #666;
+  border: 0.5px solid rgba(255, 255, 255, 0.07);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.014);
+  margin: 1px 4px 1px 0;
+}
+.file-item.directory:hover {
+  color: #aaa;
+  border-color: rgba(255, 255, 255, 0.13);
+}
+.file-item.directory.active,
+.file-item.directory.selected:not(.active) {
+  border-color: rgba(164, 101, 0, 0.35);
+}
+
+/* Twisty: dim by default so a long folder list stays calm, brighter under the
+   cursor. Files render the same empty slot to keep names aligned. */
+.file-twisty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 9px;
+  min-width: 9px;
+  flex-shrink: 0;
+  color: #4a4a4a;
+  transition: transform 0.12s ease, color 0.12s;
+}
+.file-item:hover .file-twisty { color: #8a8a8a; }
+.file-item.active .file-twisty { color: #999; }
+.file-item.expanded .file-twisty { transform: rotate(90deg); }
+
+/* Note count: always visible (expanded too), brighter under the cursor. */
+.folder-count {
+  flex-shrink: 0;
+  margin-left: 4px;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: #6f6f6f;
+  opacity: 0.55;
+  transition: opacity 0.12s, color 0.12s;
+}
+.file-item:hover .folder-count { opacity: 0.8; color: #9a9a9a; }
+
+.file-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  min-width: 18px;
+  font-size: 13px;
+  white-space: nowrap;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.icon-input-popup {
+  position: fixed;
+  z-index: 1000;
+  background: #27241f;
+  border: 0.5px solid #3f3c37;
+  border-radius: var(--radius);
+  padding: 4px 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+.icon-input-popup input {
+  width: 54px;
+  font-size: 20px;
+  text-align: center;
+  background: transparent;
+  border: none;
+  color: #ccc;
+  outline: none;
+  padding: 2px;
+}
+
+.file-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  font-size: 12.5px;
+}
+
+.file-match-snippet {
+  margin-left: 8px;
+  color: #a46500;
+  opacity: 0.35;
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-style: italic;
+}
+
+.search-match-name {
+  color: #a46500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.file-tag {
+  font-size: 10px;
+  color: #d49a3c;
+  background: rgba(164, 101, 0, 0.2);
+  border-radius: var(--radius);
+  padding: 1px 5px;
+  flex-shrink: 0;
+  font-family: ui-monospace, monospace;
+}
+
+.file-tag--conflict {
+  color: #e07050;
+  background: rgba(224, 112, 80, 0.12);
+  cursor: pointer;
+}
+
+.file-tag--has-conflict {
+  color: #e0a060;
+  background: rgba(224, 160, 96, 0.1);
+}
+
+.empty-sidebar-msg {
+  padding: 20px;
+  color: #444;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+/* ─── EDITOR WRAPPER ─── */
+.editor-wrapper {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-width: 0;
+}
+
+.main-content-split {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.base-panel {
+  flex: 1;
+  min-width: 400px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── PDF READER: OVER THE AREA OR BESIDE THE NOTES (pdfDock.ts) ─── */
+/* The reader's one place: over the whole area (--full), or docked left of the panes at the
+   width written inline (dockWidthCss). */
+.pdf-dock {
+  flex: none;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.pdf-dock--full {
+  flex: 1;
+}
+/* Docked, under a picture, a board, a tracker or a canvas: not seen, not clicked, its room
+   given back by a negative margin (inline) — its size stays, so the reader keeps its place.
+   First in the row, under the view's left part: after the board it hung past the area's
+   right edge, which CodeMirror's drag-select then scrolled into view (board and card slid
+   left). */
+.pdf-dock--away {
+  order: -1;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* A divider drag passes over the native PDF view's frame without losing the pointer. */
+body.is-resizing iframe {
+  pointer-events: none;
+}
+
+/* ─── PANES CONTAINER ─── */
+.panes-container {
+  flex: 1;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+.panes-container.panes-hidden {
+  display: none;
+}
+
+.pane-slot {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ─── EDITOR PANE ─── */
+.editor-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border-left: 0.5px solid #232019;
+  background: #191611;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor-pane--active {
+  border-left-color: #232019;
+}
+
+/* ─── PANE RESIZE HANDLE ─── */
+.pane-resize-handle {
+  flex-shrink: 0;
+  background: transparent;
+  position: relative;
+  z-index: 10;
+  transition: background 0.15s, border-color 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Own compositing layer: without it the hairline borders re-rasterize (flicker)
+     whenever the pane beneath repaints — e.g. the blinking caret in the other pane
+     while the mouse triggers hover effects over a table. */
+  transform: translateZ(0);
+}
+
+.pane-resize-handle--vertical {
+  width: 6px;
+  cursor: col-resize;
+  flex-direction: column;
+}
+
+.pane-resize-handle--horizontal {
+  height: 6px;
+  cursor: row-resize;
+  flex-direction: row;
+}
+
+/* One line in the middle of the 6px hit area (two borders read as a double rule). */
+.pane-resize-handle::before {
+  content: "";
+  position: absolute;
+  background: rgba(58, 36, 0, 0.9);
+  transition: background 0.15s;
+}
+
+.pane-resize-handle--vertical::before {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 2px;
+}
+
+.pane-resize-handle--horizontal::before {
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 2px;
+}
+
+.pane-resize-handle:hover {
+  background: rgba(164, 101, 0, 0.06);
+}
+
+.pane-resize-handle:hover::before {
+  background: rgba(164, 101, 0, 0.68);
+}
+
+/* ─── PANE DROP ZONES ─── */
+.pane-drop-zone {
+  pointer-events: all;
+  transition: background 0.1s, outline 0.1s;
+  border-radius: var(--radius);
+}
+.pane-drop-zone--left   { border-right:  2px solid transparent; }
+.pane-drop-zone--right  { border-left:   2px solid transparent; }
+.pane-drop-zone--top    { border-bottom: 2px solid transparent; }
+.pane-drop-zone--bottom { border-top:    2px solid transparent; }
+/* Highlight only the React-driven active zone (single source of truth = dropTarget).
+   :hover was a second, independent highlight that diverged on overlapping zones,
+   showing two orange areas and a target that didn't match the actual drop. */
+.pane-drop-zone--active {
+  background: rgba(164, 101, 0, 0.11) !important;
+}
+.pane-drop-zone--left.pane-drop-zone--active   { border-right-color:  rgba(164, 101, 0, 0.62); }
+.pane-drop-zone--right.pane-drop-zone--active  { border-left-color:   rgba(164, 101, 0, 0.62); }
+.pane-drop-zone--top.pane-drop-zone--active    { border-bottom-color: rgba(164, 101, 0, 0.62); }
+.pane-drop-zone--bottom.pane-drop-zone--active { border-top-color:    rgba(164, 101, 0, 0.62); }
+/* Center = "move tab into this pane" (no split): full-area outline instead of an edge line */
+.pane-drop-zone--center.pane-drop-zone--active { outline: 2px solid rgba(164, 101, 0, 0.62); outline-offset: -2px; }
+/* What dropping there does, said on the zone. */
+.pane-drop-zone--center.pane-drop-zone--active[data-hint]::after {
+  content: attr(data-hint);
+  position: absolute;
+  top: 10px; left: 50%;
+  transform: translateX(-50%);
+  background: #2a2520;
+  border: 0.5px solid rgba(164, 101, 0, 0.62);
+  border-radius: var(--radius);
+  color: #e0a44d;
+  font-size: 11.5px;
+  padding: 3px 9px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ─── SPLIT BUTTONS ─── */
+.tab-bar-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 0 4px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.split-btn {
+  background: transparent;
+  border: none;
+  color: #a46500;
+  font-size: 13px;
+  cursor: pointer;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  padding: 0;
+  line-height: 1;
+  transition: color 0.15s, background 0.15s;
+}
+
+.split-btn:hover {
+  color: #c88200;
+  background: rgba(164, 101, 0, 0.12);
+}
+
+/* ─── TAB BAR ─── */
+.tab-bar {
+  display: flex;
+  flex-direction: row;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: #1f1c17;
+  flex-shrink: 0;
+  height: 24px;
+  align-items: stretch;
+}
+
+.tab-bar::-webkit-scrollbar { height: 2px; }
+.tab-bar::-webkit-scrollbar-track { background: transparent; }
+.tab-bar::-webkit-scrollbar-thumb { background: #383530; border-radius: 1px; }
+
+.tab {
+  display: flex;
+  align-items: center;
+  padding: 0 6px 0 10px;
+  cursor: pointer;
+  font-size: 11.5px;
+  color: #a2a2a2; /* dim vs the active tab, but still readable */
+  white-space: nowrap;
+  border-right: 0.5px solid #2a2722;
+  gap: 4px;
+  /* No colour/background transition: on a tab switch the old tab faded out while the
+     new one faded in, which read as the tab bar flickering. */
+  user-select: none;
+  min-width: 60px;
+  max-width: 160px;
+  position: relative;
+}
+
+.tab:hover {
+  color: #c8c8c8;
+  background: #27241f;
+}
+
+.tab--active {
+  color: #e6e6e6;
+  background: #1b1916;
+  /* Underline as an inset shadow, not a border: a border took 1.5px of height from the
+     active tab, so every switch nudged both labels by half a pixel. */
+  box-shadow: inset 0 -1.5px 0 rgba(164, 101, 0, 0.65);
+}
+
+.tab-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+}
+
+/* "Hide tab names": every tab is a fixed-width chip (consistent, easy to click);
+   the active one is tinted orange and keeps its underline bar so you can tell
+   which file is open without the name. */
+body.hide-tab-labels .tab-label { display: none; }
+body.hide-tab-labels .tab {
+  width: 64px;
+  min-width: 64px;
+  max-width: 64px;
+  justify-content: flex-end; /* close button keeps its usual right-side spot */
+  border: 0.5px solid rgba(164, 101, 0, 0.4); /* orange outline so inactive tabs stay visible */
+}
+body.hide-tab-labels .tab--active {
+  background: rgba(164, 101, 0, 0.2);
+  border-color: rgba(164, 101, 0, 0.7);
+}
+
+.tab-close {
+  background: transparent;
+  border: none;
+  color: #333;
+  cursor: pointer;
+  font-size: 13px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius);
+  flex-shrink: 0;
+  transition: color 0.1s, background 0.1s;
+  line-height: 1;
+}
+
+/* Pinned tab: a pin where the × would be — it can't be closed until unpinned */
+.tab-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: #a46500;
+  opacity: 0.8;
+}
+.tab--active .tab-pin { opacity: 1; }
+
+.tab:hover .tab-close {
+  color: #666;
+}
+
+.tab-close:hover {
+  color: #ccc !important;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* The note is exempt from the interface zoom. ⌘⇧+ scales the chrome around it —
+   sidebar, tabs, buttons — and this scales the note back by the same factor, so
+   the text keeps whatever size ⌘+ gave it. The two zooms cancel exactly, and
+   CodeMirror measures inside the result correctly (caret, clicks, the "/" menu).
+   The factor is set by App.tsx; without it, this is a no-op. */
+.cm-editor { zoom: var(--editor-counter-zoom, 1); }
+
+/* Fold arrows: folding is driven by the line number itself (see EditorPane), so
+   drop the arrow gutter basicSetup always installs. CM's base theme forces
+   `display: flex !important` on `.cm-gutter` via `.ͼ1 .cm-gutter`, so this
+   selector has to out-specify that, not just shout louder. */
+.cm-editor .cm-gutters .cm-foldGutter { display: none !important; }
+
+/* ⌘F, spotlight: every match a quiet tint, the current one solid under dark letters
+   (livePreview, editorSearchEffect) with a short glow each time it moves — a spread shadow
+   in its own colour that swells and settles, so nothing shifts (no transform, border or
+   padding on inline text). The two keyframe names alternate so it restarts on every move. */
+.cm-search-match {
+  background-color: rgba(216, 164, 74, 0.2) !important;
+  border-radius: var(--radius);
+}
+.cm-editor .cm-search-current,
+.cm-editor .cm-live-table .cm-cell-search-hit {
+  background-color: #d8a44a; /* not !important: that would beat the pop's flash */
+}
+/* A cell's own background would win otherwise; its pop is then the ring alone. */
+.cm-editor .cm-live-table .cm-cell-search-hit { background-color: #d8a44a !important; }
+/* The plain match mark sits inside the current one: clear, so the pop's flash shows. */
+.cm-editor .cm-search-current .cm-search-match { background-color: transparent !important; }
+/* Dark letters all through: a heading's gold went amber on amber, bold white on it. A
+   link's cyan is !important in EditorPane's theme, hence the longer selectors. */
+.cm-editor .cm-content .cm-line .cm-search-current, .cm-editor .cm-content .cm-line .cm-search-current *,
+.cm-editor .cm-content .cm-live-table .cm-cell-search-hit, .cm-editor .cm-content .cm-live-table .cm-cell-search-hit * { color: #1b1916 !important; }
+.cm-editor .cm-search-pop0, .cm-editor .cm-live-table .cm-cell-search-hit { animation: cm-search-pop0 250ms ease-in-out; }
+.cm-editor .cm-search-pop1 { animation: cm-search-pop1 250ms ease-in-out; }
+@keyframes cm-search-pop0 { 30% { background-color: #f4cd7c; box-shadow: 0 0 0 5px #f4cd7c, 0 0 14px 6px rgba(216, 164, 74, 0.6); } }
+@keyframes cm-search-pop1 { 30% { background-color: #f4cd7c; box-shadow: 0 0 0 5px #f4cd7c, 0 0 14px 6px rgba(216, 164, 74, 0.6); } }
+@media (prefers-reduced-motion: reduce) {
+  .cm-editor .cm-search-current, .cm-editor .cm-live-table .cm-cell-search-hit { animation: none; }
+}
+/* The selection sits on the current match: its translucent wash would dull the fill. */
+.cm-editor.cm-search-on-current .cm-selectionLayer .cm-selectionBackground { background-color: transparent !important; }
+/* The selection's other occurrences aren't outlined while the find bar is open. */
+.cm-editor.cm-find-open .cm-textMatch { background-color: transparent; outline: none; }
+
+/* Alarm banner (fired @⏰) — red strip above the breadcrumb */
+.alarm-banner {
+  height: 38px;
+  padding: 0 14px;
+  background: #8c1d1d;
+  border-bottom: 0.5px solid #a52a2a;
+  color: #fbe9e9;
+  font-size: 12.5px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.alarm-banner-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.alarm-banner-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.alarm-banner-btn {
+  padding: 2px 10px;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 0.5px solid rgba(255, 255, 255, 0.25);
+  border-radius: var(--radius);
+  color: #fbe9e9;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.alarm-banner-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+.alarm-banner-close { padding: 2px 7px; }
+
+/* Alarm line after "Open": one red pulse fading out over 1.5s (GitHub-style) */
+@keyframes alarm-line-blink {
+  0% { background: rgba(200, 45, 45, 0.55); }
+  100% { background: transparent; }
+}
+
+.cm-alarm-flash { animation: alarm-line-blink 1.5s ease-out 1; }
+
+/* Breadcrumb */
+.breadcrumb {
+  height: 38px;
+  padding: 0 4px; /* same edge and button spacing as the sidebar header */
+  background: #211e19;
+  border-bottom: 0.5px solid #2a2722;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.breadcrumb-path { color: #a46500; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; }
+
+/* Editor container */
+.editor-container {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Empty state */
+.empty-state-container {
+  position: absolute;
+  top: 38px; left: 0; right: 0; bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: #171512;
+  pointer-events: none;
+}
+
+.empty-state-logo {
+  width: 96px;
+  height: 72px; /* the mark is 338x253 — keep its ratio */
+  background-color: #a46500;
+  -webkit-mask: url("./assets/voidless-mark.png") no-repeat center / contain;
+  mask: url("./assets/voidless-mark.png") no-repeat center / contain;
+  opacity: 0.75;
+  margin-bottom: 14px;
+}
+
+.empty-state-phrase {
+  color: #a46500;
+  font-size: 12px;
+  font-weight: bold;
+  opacity: 0.6;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+/* The ways on from the empty screen. The container lets clicks through; these take them. */
+.empty-state-actions {
+  pointer-events: auto;
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 240px;
+}
+.empty-state-btn, .empty-state-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  border: 0.5px solid #33302b;
+  border-radius: var(--radius);
+  color: #a0a0a0;
+  font: inherit;
+  font-size: 12.5px;
+  padding: 7px 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+.empty-state-btn:hover, .empty-state-note:hover { color: #ddd; border-color: #a46500; background: #201d19; }
+.empty-state-btn kbd { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace; font-size: 10.5px; color: #6f6a62; }
+.empty-state-recent { margin-top: 14px; display: flex; flex-direction: column; gap: 2px; }
+.empty-state-recent-title { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: #5c5850; margin: 0 0 4px 2px; }
+.empty-state-note { border-color: transparent; padding: 5px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+
+/* Status bar */
+.statusbar {
+  height: 22px;
+  background: #1b1813;
+  border-top: 0.5px solid #26231e;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 16px;
+  flex-shrink: 0;
+}
+
+.status-item {
+  font-size: 12.5px;
+  color: #3a3a3a;
+  font-family: ui-monospace, monospace;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.status-spacer { flex: 1; }
+/* ─── COMMAND PALETTE ─── */
+.command-palette-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: calc(var(--app-height, 100vh) * 0.18);
+  z-index: 1000;
+}
+
+.command-palette {
+  width: 580px;
+  background: #23201b;
+  border-radius: var(--radius);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  border: 0.5px solid #383530;
+}
+
+.command-palette-input {
+  width: 100%;
+  padding: 14px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 0.5px solid #33302b;
+  color: #ccc;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.command-palette-input::placeholder { color: #444; }
+
+/* `position` so the rows measure their offsetTop against the list itself — that is
+   what keeps the selected row scrolled into view (CommandPalette.tsx). */
+.command-palette-list { max-height: 360px; overflow-y: auto; position: relative; }
+
+.command-palette-item {
+  padding: 10px 16px;
+  cursor: pointer;
+  color: #888;
+  font-size: 12.5px;
+  transition: background 0.1s, color 0.1s;
+}
+
+.command-palette-item.selected,
+.command-palette-item:hover { background: #2d2a25; color: #ccc; }
+
+.command-palette-no-results {
+  padding: 16px;
+  color: #444;
+  text-align: center;
+  font-size: 12.5px;
+}
+
+/* ─── CONTEXT MENU ─── */
+.context-menu {
+  position: fixed;
+  /* Never taller than the window: a long menu scrolls. */
+  max-height: calc(var(--app-height, 100%) - 16px);
+  overflow-y: auto;
+  background: #23201b;
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  padding: 4px 0;
+  min-width: 150px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  z-index: 2000;
+}
+/* It scrolls when the window is short: a thin dark bar, not Windows' wide grey one. */
+.context-menu::-webkit-scrollbar { width: 6px; }
+.context-menu::-webkit-scrollbar-track { background: transparent; }
+.context-menu::-webkit-scrollbar-thumb { background: #45403a; border-radius: 3px; }
+
+.context-menu-item {
+  padding: 7px 12px;
+  cursor: pointer;
+  color: #888;
+  font-size: 12.5px;
+  transition: background 0.1s, color 0.1s;
+}
+
+.context-menu-item:hover, .context-menu-item--kbd { background: #2d2a25; color: #ccc; }
+/* Key hint on the right of an item (Cut ⌘X). */
+.context-menu-kbd { float: right; margin-left: 24px; color: #555; font-size: 11.5px; }
+.context-menu-item.delete:hover, .context-menu-item.delete.context-menu-item--kbd { background: #2a1a1a; color: #c05050; }
+/* Folded out under a parent item (a note's automations). */
+.context-menu-item--sub { padding-left: 24px; }
+
+.context-menu-sep {
+  height: 0.5px;
+  background: #2f2c27;
+  margin: 3px 0;
+}
+
+/* ─── SLASH "/" MENU + autocomplete (Dzen identity) ─── */
+.cm-tooltip.cm-tooltip-autocomplete {
+  background: #23201b;
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  padding: 4px 0;
+  overflow: hidden;
+}
+/* The list and its rows: CodeMirror's base theme sets them as `.ͼ1 .cm-tooltip
+   .cm-tooltip-autocomplete > ul` (monospace, max-height 10em) and `… > ul > li` (padding
+   1px 3px) — one class more than these rules had, so the menu was cramped and cut at ~7
+   rows. `body` and the doubled class out-specify it. */
+body .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete > ul {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  max-height: 320px;
+}
+body .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete > ul > li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 14px;
+  color: #888;
+  line-height: 1.2;
+  transition: background 0.1s, color 0.1s;
+}
+.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] {
+  background: #2d2a25;
+  color: #ccc;
+}
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionLabel { flex: 1; }
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionMatchedText {
+  color: #a46500;
+  text-decoration: none;
+  font-weight: 600;
+}
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionDetail {
+  color: #555;
+  font-style: normal;
+  font-size: 11px;
+}
+.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] .cm-completionDetail { color: #777; }
+/* Hide CM's default type-icon column — the menu reads cleaner as plain labels. */
+.cm-tooltip.cm-tooltip-autocomplete .cm-completionIcon { display: none; }
+/* The "/" menu's groups: a small title over the recent commands, a hairline above the
+   rest (no title; none at the top, when typing leaves no recent match). CodeMirror's base
+   theme styles completion-section as `.ͼ1 .cm-tooltip.cm-tooltip-autocomplete > ul > …`
+   (a silver underline, list-item, 0.7 opacity): `body` and the doubled class out-specify it. */
+body .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete > ul > completion-section {
+  display: block;
+  border: none;
+  opacity: 1;
+  padding: 6px 14px 3px;
+  color: #5c574f;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+body .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete > ul > completion-section.cm-slash-rest {
+  padding: 0;
+  margin: 4px 0;
+  border-top: 0.5px solid #383530;
+}
+body .cm-tooltip.cm-tooltip-autocomplete.cm-tooltip-autocomplete > ul > completion-section.cm-slash-rest:first-child { display: none; }
+
+/* ─── RELOAD OVERLAY ─── */
+.reload-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: #191611;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+}
+
+.reload-spinner {
+  color: #a46500;
+  font-family: monospace;
+  font-size: 24px;
+  animation: pulse 0.8s infinite alternate;
+}
+
+@keyframes pulse {
+  from { opacity: 0.3; }
+  to { opacity: 1; }
+}
+
+/* General toast stack (shared bus — see toast.ts / ToastHost.tsx) */
+.toast-host {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column-reverse; /* newest at the bottom */
+  gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  max-width: 360px;
+  padding: 9px 14px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  background: #23201b;
+  border: 0.5px solid #383530;
+  color: #d4d4d4;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  animation: pulse 0.2s;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.toast--success { border-color: rgba(100, 160, 100, 0.5); color: #6a9a6a; }
+.toast--error { border-color: rgba(180, 50, 50, 0.5); color: #c06060; }
+.toast--info { border-color: rgba(164, 101, 0, 0.5); color: #e0a44d; }
+.toast-action {
+  margin-left: 12px;
+  background: transparent;
+  border: 0.5px solid currentColor;
+  border-radius: var(--radius);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  padding: 1px 8px;
+  cursor: pointer;
+}
+.toast-action:hover { background: rgba(224, 164, 77, 0.12); }
+
+/* ─── CODEMIRROR OVERRIDES ─── */
+.cm-editor .cm-content .cm-link,
+.cm-editor .cm-content .cm-url,
+.cm-editor .cm-content .cm-live-link,
+.cm-editor .cm-content [class*="link"],
+.cm-editor .cm-content [class*="url"],
+.cm-editor .cm-content [class*="tok-link"],
+.cm-editor .cm-content [class*="tok-url"] {
+  color: #00ccff !important;
+  /* Links are told by their colour — no underline (it read as dated). */
+  text-decoration: none !important;
+}
+
+/* ─── EDITOR SCROLLBAR ─── */
+.cm-editor .cm-scroller::-webkit-scrollbar { width: 8px; height: 8px; }
+.cm-editor .cm-scroller::-webkit-scrollbar-track { background: #1b1916; }
+.cm-editor .cm-scroller::-webkit-scrollbar-thumb { background: #383530; border-radius: 4px; border: 2px solid #1b1916; }
+.cm-editor .cm-scroller::-webkit-scrollbar-thumb:hover { background: #5a5752; }
+.cm-editor .cm-scroller::-webkit-scrollbar-corner { background: #1b1916; }
+
+/* Line-number gutter toggle (Settings → Editor). Hides the whole gutter column. */
+body.no-line-numbers .cm-gutters { display: none !important; }
+/* Readable line length (Settings → Editor): lines no wider than the set characters of the
+   editor's font (--readable-chars, set in Settings), the text centred in a wide window.
+   Narrow settings put an Excalidraw board in its compact layout (below 730px). The cap is on the
+   content; its auto margins take what's left and centre it. */
+body.readable-width .cm-editor .cm-content {
+  max-width: calc(var(--readable-chars, 78) * 1ch + 40px);
+  margin-inline: auto;
+}
+
+/* ─── LIST INDENT GUIDES ─── */
+/* The rules themselves are painted as inline background layers by
+   listIndentGuidePlugin (livePreview.ts) — a line needs one layer per nesting
+   level plus a stub connecting it to its children, which separate CSS rules
+   can't merge. This class is only a hook for finding them. */
+
+/* Fold placeholder: nothing at all. Both CM's "…" chip and the orange "+" square
+   this used to draw sat mid-text and read as junk; a fold is already announced by
+   the underline below and the lit line number, and unfolding goes through the
+   line number. font-size:0 rather than display:none keeps the position measurable
+   (same reasoning as HiddenWidget in livePreview). */
+.cm-editor .cm-foldPlaceholder {
+  font-size: 0;
+  color: transparent;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.cm-editor .cm-foldPlaceholder::after { content: none; }
+
+/* Folded line: thin orange underline hinting hidden content below. */
+.cm-editor .cm-line.cm-folded-line {
+  box-shadow: inset 0 -1px 0 0 rgba(164, 101, 0, 0.30);
+}
+
+/* ─── LIVE PREVIEW ─── */
+/* A rule: its own `---` made transparent and a line painted over the row, so the raw
+   dashes (caret on the line) and the rule are the same box and showing them moves nothing.
+   Padding, not margin (CM measures padding only): the row keeps the height the old <hr>
+   widget had, two text rows + 13px, at line-height 1.55. */
+.cm-editor .cm-line.cm-live-hr-row { padding-top: calc(0.775em + 6.5px); padding-bottom: calc(0.775em + 6.5px); }
+.cm-editor .cm-line.cm-live-hr-drawn { position: relative; }
+.cm-editor .cm-line.cm-live-hr-drawn::after { content: ""; position: absolute; left: 6px; right: 2px; top: 50%; border-top: 1px solid #494641; pointer-events: none; }
+.cm-editor .cm-live-hr-text { color: transparent; }
+
+/* GFM table rendering (Obsidian/Jira-style) */
+/* Bug 1: code-block lines carry an opaque background, and CM6 paints the text
+   selection in a layer *behind* the content — so the highlight was hidden inside
+   code blocks. Lift the selection layer above the text; its highlight is
+   translucent (#d8a44a at ~34%), so the code stays readable underneath.
+   NOTE: CM6 sets the layer's z-index via an *inline* style (-1), so !important is
+   required to override it. The cursor layer (inline z-index 150) stays on top.
+   pointer-events:none is mandatory — once the layer sits ABOVE the content it would
+   otherwise swallow clicks over a selection, so the caret couldn't be placed inside
+   selected text (double-click word / multi-line select got "stuck"). CM6's base
+   .cm-layer doesn't set it because by default the layer is behind the content. */
+.cm-editor .cm-selectionLayer { z-index: 1 !important; pointer-events: none; }
+
+/* A table wider than the note scrolls sideways inside its own box instead of squeezing
+   its columns until the headers are cut off. Own box = own scrollbar (see CLAUDE.md).
+   `width: 0; min-width: 100%` keeps the table's width out of the editor's own sizing —
+   without it the whole .cm-content grew as wide as the table, and every paragraph with it. */
+.cm-editor .cm-live-table-outer { padding: 8px 0 8px 20px; display: block; overflow-x: auto; overflow-y: hidden; width: 0; min-width: 100%; }
+/* The hidden column-config line above a table (livePreview, tableConfigMoves): no row of its own. */
+.cm-editor .cm-line.cm-table-config-line { height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; }
+.cm-editor .cm-live-table-outer::-webkit-scrollbar { height: 8px; }
+.cm-editor .cm-live-table-outer::-webkit-scrollbar-track { background: transparent; }
+.cm-editor .cm-live-table-outer::-webkit-scrollbar-thumb { background: #383530; border-radius: 4px; border: 2px solid #1b1916; }
+.cm-editor .cm-live-table-outer::-webkit-scrollbar-thumb:hover { background: #5a5752; }
+.cm-editor .cm-live-table { border-collapse: separate; border-spacing: 0; font-size: 0.95em; line-height: 1.4; display: table; width: auto; max-width: none; user-select: none; }
+/* height acts as a min for table cells: one line (line-height 1.4) plus padding and
+   borders, rounded up past what a line of text or the open cell editor measures. An
+   empty row used to be shorter than a filled one, and stepping through the cells made
+   the table twitch. */
+.cm-editor .cm-live-table th, .cm-editor .cm-live-table td { border: 0 solid #3f3c37; border-right-width: 1px; border-bottom-width: 1px; padding: 6px 10px; height: calc(1.4em + 14px); text-align: left; vertical-align: top; overflow: hidden; }
+.cm-editor .cm-live-table th { border-top-width: 1px; background: #282520; color: #c4963f; font-weight: 500; position: relative; white-space: nowrap; text-overflow: ellipsis; }
+/* A two-click control after the first click: red and in sight until the second. */
+.cm-editor .cm-live-table .cm-ctrl-armed { opacity: 1 !important; color: #e06c6c !important; background: rgba(224, 108, 108, 0.2) !important; border-radius: var(--radius); }
+/* A vault image in a cell: as wide as the column allows, a few lines tall at most. */
+.cm-editor .cm-live-table .cm-table-img { max-width: 100%; max-height: 8em; border-radius: var(--radius); vertical-align: middle; }
+/* A picture in a cell sits in a box its resize grip hangs off, as in the text. */
+.cm-editor .cm-live-table .cm-table-img-wrap { display: inline-block; position: relative; max-width: 100%; line-height: 0; vertical-align: middle; }
+.cm-editor .cm-live-table .cm-table-img-wrap .cm-table-img { display: block; }
+/* Pictures in notes get a faint amber frame, so a screenshot's edge doesn't melt into
+   the page. A shadow, not a border: the picture keeps its own size. */
+.cm-editor .cm-image-img, .cm-editor .cm-table-img { box-shadow: 0 0 0 1px rgba(164, 101, 0, 0.55); }
+.cm-editor .cm-live-table .cm-table-resizer { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 2; user-select: none; }
+.cm-editor .cm-live-table .cm-table-resizer:hover { background: rgba(164, 101, 0, 0.5); }
+.cm-editor .cm-live-table td, .cm-editor .cm-live-table th { cursor: text; }
+/* Cells that act as controls (a tag opening its option list, a checkbox ticking
+   itself) — a text caret over them promises an edit that the click won't give.
+   Must out-specify the `td` rule above, hence the element in the selector. */
+.cm-editor .cm-live-table td.cm-cell-control,
+.cm-editor .cm-live-table td.cm-cell-control * { cursor: pointer; }
+/* Inline cell editor: blends into the cell (no loud orange box). The active cell
+   gets a faint neutral tint so you can tell which one you're editing. */
+.cm-editor .cm-live-table td.cm-cell-editing, .cm-editor .cm-live-table th.cm-cell-editing { background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.cm-editor .cm-live-table .cm-table-cell-input { width: 100%; box-sizing: border-box; background: transparent; border: none; border-radius: 0; color: #d4d4d4; font: inherit; padding: 0; margin: 0; outline: none; caret-color: #a46500; }
+/* The cell editor is a <textarea> (multi-line cells): no manual resize, no scrollbar —
+   height is set from scrollHeight on input, so it grows with the content. */
+.cm-editor .cm-live-table textarea.cm-table-cell-input { resize: none; overflow: hidden; display: block; line-height: inherit; }
+/* Never zero wide: in an empty new column the field had no width at all, and Chromium
+   then leaves the caret before each typed letter — the name came out backwards. */
+.cm-editor .cm-live-table .cm-table-cell-input { min-width: 2px; }
+/* Invisible copy of the edited text, measured to widen the column as you type.
+   Fixed, so it never adds to any scroller's overflow while it's in the cell. */
+.cm-editor .cm-live-table .cm-table-measure { position: fixed; left: 0; top: 0; visibility: hidden; white-space: pre; pointer-events: none; }
+
+/* Multi-line cells: one div per <br>-separated line; bullets/checkboxes get glyphs */
+.cm-editor .cm-live-table td:has(.cm-table-cell-line),
+.cm-editor .cm-live-table th:has(.cm-table-cell-line) { vertical-align: top; }
+.cm-table-cell-line { display: flex; align-items: baseline; gap: 5px; min-height: 1.2em; }
+.cm-table-bullet { color: #a46500; flex-shrink: 0; }
+.cm-table-check {
+  width: 12px;
+  height: 12px;
+  border: 1px solid #5a5752;
+  border-radius: var(--radius);
+  flex-shrink: 0;
+  cursor: pointer;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.1s, border-color 0.1s;
+}
+.cm-table-check:hover { border-color: #a46500; }
+.cm-table-check.checked { background: #a46500; border-color: #a46500; }
+.cm-table-check.checked::after { content: "✓"; color: #1a1a1a; font-size: 9px; font-weight: 700; line-height: 1; }
+.cm-table-line-done { color: #666; text-decoration: line-through; }
+.cm-editor .cm-live-table tbody tr:nth-child(even) td { background: rgba(255, 255, 255, 0.02); }
+.cm-editor .cm-live-table code { font-family: var(--cm-mono, ui-monospace, monospace); font-size: 0.9em; background: rgba(255, 255, 255, 0.06); color: #c9a26a; padding: 0 3px; border-radius: var(--radius); }
+/* Add-row "+" mirrors the add-column control: hidden until the table is hovered,
+   spans only the real columns (not the control gutter). */
+.cm-editor .cm-live-table tfoot td.cm-table-addrow { text-align: center; color: #555; cursor: pointer; font-size: 15px; line-height: 1; padding: 1px; border: none; height: auto; background: transparent; user-select: none; opacity: 0; transition: opacity 0.15s, color 0.15s; }
+.cm-editor .cm-live-table:hover tfoot td.cm-table-addrow { opacity: 1; }
+.cm-editor .cm-live-table tfoot td.cm-table-addrow:hover { color: #a46500; }
+/* Rounded corners — the collapsed-border model can't round, so the table draws its
+   grid with separate borders (each cell: right + bottom, plus the first column's left
+   and the header's top) and the four corner cells take the radius. The trailing
+   control column is the last child of every row, so the last data cell is the
+   second-to-last one. */
+.cm-editor .cm-live-table tr > :first-child:not(.cm-table-ctrl):not(.cm-table-addrow) { border-left-width: 1px; }
+.cm-editor .cm-live-table thead tr > th:first-child { border-top-left-radius: var(--radius); }
+.cm-editor .cm-live-table thead tr > th:nth-last-child(2) { border-top-right-radius: var(--radius); }
+.cm-editor .cm-live-table tbody tr:last-child > td:first-child { border-bottom-left-radius: var(--radius); }
+.cm-editor .cm-live-table tbody tr:last-child > td:nth-last-child(2) { border-bottom-right-radius: var(--radius); }
+
+/* Trailing control column (add column / delete row) + per-column delete handle.
+   All controls stay invisible until you hover the table, so they don't clutter it. */
+.cm-editor .cm-live-table col.cm-table-ctrl { width: 22px; }
+.cm-editor .cm-live-table th.cm-table-ctrl, .cm-editor .cm-live-table td.cm-table-ctrl { border: none; background: transparent; padding: 0; height: auto; text-align: center; vertical-align: middle; cursor: default; }
+.cm-editor .cm-live-table .cm-table-addcol { display: inline-block; cursor: pointer; color: #555; font-size: 15px; line-height: 1; padding: 0 4px; opacity: 0; transition: opacity 0.15s, color 0.15s; }
+.cm-editor .cm-live-table:hover .cm-table-addcol { opacity: 1; }
+.cm-editor .cm-live-table .cm-table-addcol:hover { color: #a46500; }
+/* Whole-table copy: bottom-right corner of the control gutter */
+.cm-editor .cm-live-table .cm-table-copy { display: inline-block; cursor: pointer; color: #555; font-size: 12px; line-height: 1; padding: 0 4px; opacity: 0; transition: opacity 0.15s, color 0.15s; }
+.cm-editor .cm-live-table:hover .cm-table-copy { opacity: 1; }
+.cm-editor .cm-live-table .cm-table-copy:hover { color: #a46500; }
+.cm-editor .cm-live-table .cm-table-deltable { display: inline-block; cursor: pointer; color: #555; font-size: 13px; line-height: 1; padding: 0 4px; opacity: 0; transition: opacity 0.15s, color 0.15s; }
+.cm-editor .cm-live-table:hover .cm-table-deltable { opacity: 1; }
+.cm-editor .cm-live-table .cm-table-deltable:hover { color: #e06c6c; }
+.cm-editor .cm-live-table .cm-table-delrow { display: inline-block; cursor: pointer; color: #555; font-size: 13px; line-height: 1; opacity: 0; transition: opacity 0.15s, color 0.15s; }
+.cm-editor .cm-live-table tbody tr:hover .cm-table-delrow { opacity: 0.55; }
+.cm-editor .cm-live-table .cm-table-delrow:hover { opacity: 1; color: #e06c6c; }
+.cm-editor .cm-live-table th .cm-table-delcol { position: absolute; top: 0; right: 2px; z-index: 3; cursor: pointer; color: #777; font-size: 11px; line-height: 1; padding: 1px 3px; border-radius: var(--radius); opacity: 0; transition: opacity 0.15s, color 0.15s, background 0.15s; }
+.cm-editor .cm-live-table:hover th .cm-table-delcol { opacity: 0.5; }
+.cm-editor .cm-live-table th .cm-table-delcol:hover { opacity: 1; color: #e06c6c; background: rgba(224, 108, 108, 0.14); }
+
+/* ── Cell range selection ── */
+.cm-editor .cm-live-table td.cm-cell-sel { background: rgba(100, 110, 160, 0.28) !important; outline: 1px solid rgba(140, 150, 200, 0.35); outline-offset: -1px; }
+.cm-editor .cm-live-table .cm-row-sel .cm-table-delrow { opacity: 0.7 !important; color: #e0a44d !important; }
+/* ── Row drag-to-reorder ── */
+
+.cm-table-wiki-dropdown { position: fixed; z-index: 10000; background: #23201b; border: 1px solid #3f3c37; border-radius: var(--radius); overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.5); }
+.cm-table-wiki-item { padding: 5px 10px; cursor: pointer; font-size: 13px; color: #ccc; white-space: nowrap; }
+.cm-table-wiki-item.active { background: #2f2c27; color: #fff; }
+/* The folder of a note whose name another note shares: which "Plan" this is (as Quick Open shows it). */
+.cm-table-wiki-folder { margin-left: 12px; font-size: 11px; color: #6f6a62; }
+.cm-editor .cm-live-table tbody td.cm-table-drag-cell { overflow: visible; position: relative; }
+.cm-editor .cm-table-drag-grip { position: absolute; right: calc(100% + 1px); top: 0; width: 20px; height: 100%; display: flex; align-items: center; justify-content: center; cursor: grab; color: #555; font-size: 13px; user-select: none; opacity: 0; transition: opacity 0.15s; }
+.cm-editor .cm-live-table:hover .cm-table-drag-grip { opacity: 0.35; }
+.cm-editor .cm-table-drag-grip:hover { opacity: 0.85 !important; color: #a46500; }
+.cm-editor .cm-row-dragging { opacity: 0.4; }
+.cm-editor .cm-row-dragging .cm-table-drag-grip { cursor: grabbing; opacity: 0.85 !important; }
+.cm-editor .cm-row-drag-above td { box-shadow: inset 0 2px 0 #a46500; }
+.cm-editor .cm-row-drag-below td { box-shadow: inset 0 -2px 0 #a46500; }
+.cm-editor .cm-live-table th .cm-table-col-drag-grip { position: absolute; top: 0; left: 0; right: 7px; height: 8px; cursor: grab; z-index: 1; opacity: 0; transition: opacity 0.15s; border-radius: var(--radius); }
+.cm-editor .cm-live-table:hover th .cm-table-col-drag-grip { opacity: 1; background: rgba(164, 101, 0, 0.12); }
+.cm-editor .cm-live-table th .cm-table-col-drag-grip:hover { background: rgba(164, 101, 0, 0.35) !important; }
+.cm-editor .cm-live-table thead th.cm-col-dragging { opacity: 0.4; }
+.cm-editor .cm-live-table thead th.cm-col-drag-left { box-shadow: inset 2px 0 0 #a46500; }
+.cm-editor .cm-live-table thead th.cm-col-drag-right { box-shadow: inset -2px 0 0 #a46500; }
+
+/* ── Table chips ── */
+.cm-table-chip { display: inline-block; padding: 1px 8px; border-radius: var(--radius); font-size: 0.85em; font-weight: 500; white-space: nowrap; cursor: pointer; }
+/* Tags and page buttons fit inside a line of the table: taller, they made their row a
+   couple of px higher than its neighbours. */
+.cm-editor .cm-live-table .cm-table-chip { line-height: 1.2; }
+.cm-editor .cm-live-table .cm-chip-block { height: 1.3em; }
+
+/* ── Select dropdown ── */
+.cm-table-select-dropdown { position: fixed; z-index: 9999; background: #23201b; border: 1px solid #3f3c37; border-radius: var(--radius); padding: 4px; min-width: 120px; box-shadow: 0 4px 14px rgba(0,0,0,0.5); }
+.cm-table-select-option { padding: 4px 8px; cursor: pointer; border-radius: var(--radius); display: flex; align-items: center; }
+.cm-table-select-option:hover, .cm-table-select-option.selected { background: rgba(255,255,255,0.06); }
+/* The keyboard's place in the list (↑/↓), apart from the value the cell holds. */
+.cm-table-select-option.active { box-shadow: inset 0 0 0 1px rgba(164, 101, 0, 0.7); }
+.cm-table-select-clear { font-size: 0.8em; color: #555; margin-top: 2px; border-top: 1px solid #2f2c27; padding-top: 4px; }
+.cm-table-select-clear:hover { color: #888; }
+
+.cm-editor .cm-live-h1 { font-size: 1.55em; font-weight: 500; color: #d4a555; }
+.cm-editor .cm-live-h2 { font-size: 1.28em; font-weight: 500; color: #c4963f; }
+.cm-editor .cm-live-h3 { font-size: 1.1em; font-weight: 500; color: #b88833; }
+/* h4–h6 keep the body size: weight and the heading gold, a step dimmer each level. */
+.cm-editor .cm-live-h4 { font-weight: 600; color: #b08232; }
+.cm-editor .cm-live-h5 { font-weight: 600; color: #a2782f; }
+.cm-editor .cm-live-h6 { font-weight: 600; color: #936e2c; }
+.cm-editor .cm-live-bold { font-weight: 700; color: #f0f0f0; }
+.cm-editor .cm-live-italic { font-style: italic; color: #aaa; }
+/* Their own colours are for body text: inside a heading they keep the heading's gold
+   ("# **Tasks**:" showed a white word between gold "#" and ":"). */
+.cm-editor :is(.cm-live-h1, .cm-live-h2, .cm-live-h3, .cm-live-h4, .cm-live-h5, .cm-live-h6) :is(.cm-live-bold, .cm-live-italic) { color: inherit; }
+.cm-editor .cm-live-highlight { background-color: rgba(255, 200, 0, 0.28); border-radius: var(--radius); padding: 0 1px; }
+/* ===red===: the same, in the alarm chip's red. */
+.cm-editor .cm-live-red { background-color: rgba(255, 56, 56, 0.6); border-radius: var(--radius); padding: 0 1px; }
+
+/* Inline blocks — @⏰ alarm and [[page]] link share one shape: read-only, one line
+   tall, CAPS label + text + a full-height button compartment. Only the colour differs
+   (--chip-rgb): alarms red, page links the editor's link cyan. */
+.cm-editor .cm-chip-block {
+  --chip-rgb: 224, 80, 80;
+  --chip-fg: #ff8a8a;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 1.45em;
+  padding: 0 4px 0 6px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--chip-rgb), 0.45);
+  border-radius: var(--radius);
+  background: rgba(var(--chip-rgb), 0.14);
+  color: var(--chip-fg);
+  vertical-align: baseline;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+.cm-editor .cm-page-block { --chip-rgb: 0, 204, 255; --chip-fg: #7fe3ff; cursor: pointer; }
+/* ![[picture]] that isn't in the vault: its markup stays, to be fixed, marked as missing. */
+.cm-editor .cm-embed-missing { color: #d98a7a; text-decoration: underline wavy rgba(217, 138, 122, 0.6); text-underline-offset: 3px; }
+.cm-editor .cm-embed-missing::after { content: attr(data-missing); margin-left: 6px; padding: 0 5px; border-radius: 4px; background: rgba(217, 138, 122, 0.14); font-size: 0.8em; text-decoration: none; display: inline-block; }
+/* A link to a note that isn't there yet (a click makes it): faded, dashed — as Obsidian fades them. */
+.cm-editor .cm-page-block.cm-page-block--missing { opacity: 0.55; border-style: dashed; }
+.cm-editor .cm-chip-block:hover { background: rgba(var(--chip-rgb), 0.22); }
+.cm-editor .cm-chip-label {
+  font-size: 0.7em;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+.cm-editor .cm-chip-text { font-size: 0.9em; overflow: hidden; text-overflow: ellipsis; max-width: 32ch; }
+/* The button is the block's only control, so it gets the full height and its own
+   compartment — at icon size it read as a speck of dust. */
+.cm-editor .cm-chip-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 1.5em;
+  margin: 0 -4px 0 0;
+  border: none;
+  border-left: 1px solid rgba(var(--chip-rgb), 0.35);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: rgba(var(--chip-rgb), 0.12);
+  color: inherit;
+  opacity: 0.8;
+  padding: 0;
+  font-size: 1.05em;
+  line-height: 1;
+  cursor: pointer;
+}
+.cm-editor .cm-chip-btn:hover { opacity: 1; background: rgba(var(--chip-rgb), 0.3); }
+
+/* [word](https://…): the word in link colour with a small ↗ — one atomic piece, so
+   the caret never unfolds it into markup. PAGE buttons are the links to notes. */
+.cm-editor .cm-web-link {
+  color: #00ccff;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  white-space: nowrap;
+}
+.cm-editor .cm-web-link-arrow { font-size: 0.72em; margin-left: 1px; opacity: 0.7; vertical-align: 0.25em; }
+.cm-editor .cm-web-link:hover .cm-web-link-arrow { opacity: 1; }
+
+/* [[Note#^id|word]]: a word in the page buttons' colour, dotted underline, and a small
+   arrow for where it goes — ↑/↓ in this note, → to another one. "?" = the spot is gone.
+   No "link" in the class names: `[class*="link"]` in the editor theme forces web-link blue. */
+.cm-editor .cm-spot-ref {
+  color: #7fe3ff;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  white-space: nowrap;
+}
+.cm-editor .cm-spot-ref-text {
+  text-decoration: underline dotted rgba(127, 227, 255, 0.55);
+  text-underline-offset: 3px;
+}
+.cm-editor .cm-spot-ref:hover .cm-spot-ref-text { text-decoration-style: solid; }
+.cm-editor .cm-spot-ref-arrow { font-size: 0.72em; margin-left: 2px; opacity: 0.7; vertical-align: 0.2em; }
+.cm-editor .cm-spot-ref:hover .cm-spot-ref-arrow { opacity: 1; }
+.cm-editor .cm-spot-ref--broken { color: #9a948a; }
+.cm-editor .cm-spot-ref--broken .cm-spot-ref-text { text-decoration-color: rgba(154, 148, 138, 0.6); }
+
+/* A block's mark: out of sight until its line is hovered, then a faint 🔗. */
+.cm-editor .cm-block-anchor {
+  display: inline-block;
+  width: 0;
+  overflow: visible;
+  white-space: nowrap;
+  font-size: 0.75em;
+  opacity: 0;
+  filter: grayscale(1);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 0.15s;
+}
+.cm-editor .cm-block-anchor-icon { margin-left: 6px; }
+.cm-editor .cm-line:hover .cm-block-anchor { opacity: 0.45; }
+.cm-editor .cm-block-anchor:hover { opacity: 1 !important; filter: none; }
+
+/* The spot a block link lands on: two yellow blinks, then a slow fade. */
+@keyframes spot-blink {
+  0% { background-color: rgba(255, 200, 0, 0.42); }
+  12% { background-color: rgba(255, 200, 0, 0.06); }
+  24% { background-color: rgba(255, 200, 0, 0.42); }
+  100% { background-color: transparent; }
+}
+.cm-editor .cm-spot-flash { animation: spot-blink 2.4s ease-out 1; }
+.cm-editor .cm-spot-flash-phrase { border-radius: var(--radius); }
+
+.cm-editor .cm-live-strikethrough { text-decoration: line-through; opacity: 0.7; }
+.cm-editor .cm-live-code {
+  /* Amber, the same pill as the What's new screen (.wn-body code) — code read as a
+     link while it was cyan, which is the colour this editor uses for real links. */
+  background: rgba(255, 255, 255, 0.06);
+  color: #c9a26a;
+  padding: 1px 3px; /* the caret rests on the pill's outer edge — keep that gap small */
+  border-radius: var(--radius);
+  border: 0.5px solid rgba(201, 162, 106, 0.25);
+  font-size: 0.92em;
+  /* keep the pill intact when the code span wraps across lines */
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* Copy glyph for an inline code pill: hidden until the pill (or the glyph) is hovered.
+   Two selectors — CM6 may render the widget inside the mark span or right after it. */
+.cm-editor .cm-live-code-copy {
+  display: inline-block;
+  /* Zero-width but painted outside its box: reserving 1em pushed the caret a whole
+     character past the pill, so it looked like it jumped when leaving the code. The
+     glyph still never reflows the line — it simply takes no space at all. */
+  width: 0;
+  overflow: visible;
+  white-space: nowrap;
+  text-align: left;
+  color: #c9a26a;
+  font-size: 0.85em;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+  user-select: none;
+  /* The glyph paints over whatever follows the pill; without a lift the following
+     text wins hit-testing, so hovering the glyph kept flipping hover off the pill
+     and back — the icon flickered. Positioned + z-index puts the glyph on top;
+     pointer-events gating keeps the invisible glyph from stealing clicks. */
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+.cm-editor .cm-live-code:hover .cm-live-code-copy,
+.cm-editor .cm-live-code:hover + .cm-live-code-copy,
+.cm-editor .cm-live-code-copy:hover { opacity: 0.75; pointer-events: auto; }
+.cm-editor .cm-live-code-copy:hover { opacity: 1; }
+.cm-editor .cm-live-code-copy.copied { opacity: 1; color: #7ec699; }
+.cm-editor .cm-live-link, 
+.cm-editor .cm-link, 
+.cm-editor .cm-url { 
+  color: #00ccff !important; 
+  text-decoration: none !important; 
+  cursor: pointer !important; 
+  transition: color 0.1s; 
+}
+.cm-editor .cm-live-link:hover, 
+.cm-editor .cm-link:hover, 
+.cm-editor .cm-url:hover { 
+  color: #55eeff !important; 
+}
+
+/* ─── TASK CHECKBOXES ─── */
+.cm-task-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid #494641;
+  border-radius: var(--radius);
+  background: #1f1c17;
+  cursor: pointer;
+  position: relative;
+  margin: 0 6px 1px 0;
+  vertical-align: middle;
+  transition: all 0.1s;
+  flex-shrink: 0;
+}
+
+.cm-task-checkbox:checked {
+  background: #a46500;
+  border-color: #a46500;
+}
+
+/* Checkmark: centred off the box itself rather than hand-placed pixels, which
+   drifted low-left. The extra nudge compensates for the glyph's ink sitting in
+   the bottom-right corner of the rotated rect, not at its geometric centre. */
+.cm-task-checkbox:checked::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: translate(-50%, calc(-50% - 2px)) rotate(45deg);
+}
+
+.cm-task-checkbox:hover {
+  border-color: #6b6863;
+}
+
+.cm-task-checkbox:checked:hover {
+  background: #c47a00;
+  border-color: #c47a00;
+}
+
+.cm-task-line-done {
+  opacity: 0.4;
+}
+
+/* ─── NUMBERED LIST HIERARCHICAL LABELS ─── */
+/* Same grey as an unticked checkbox's border, so list markers read as one family. */
+.cm-list-num {
+  color: #444;
+  font-weight: 500;
+  margin-right: 4px;
+}
+
+/* Task progress bar (%%progress%% token, rendered by taskProgressPlugin) */
+/* The hanging indent on list lines (livePreview) is a negative `text-indent`, and
+   text-indent INHERITS. Any block-level box inside the line — a blockified flex
+   item, an inline-block widget — then has that negative indent folded into its own
+   intrinsic width, which clamps at zero: the progress label measured 0px wide and
+   its digits spilled out one per row. Widgets get their own clean slate. */
+.cm-editor .cm-line > * { text-indent: 0; }
+
+.cm-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+  margin-left: 8px;
+  user-select: none;
+  white-space: nowrap;
+  min-width: max-content;
+  flex: none;
+}
+.cm-progress-track {
+  display: inline-block;
+  width: 64px;
+  height: 12px;
+  border-radius: var(--radius); /* same corner as .cm-task-checkbox */
+  background: #2f2c27;
+  overflow: hidden;
+  flex: none;
+}
+.cm-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius);
+  background: #9c7132;
+  transition: width 0.15s;
+}
+.cm-progress-label {
+  font-size: 1em; /* same size as the line's text */
+  color: #8a8a8a; /* well under the file text (#bcbcbc) — the bar says it already */
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
+/* Untouched checklist: an empty track and a "0%" say nothing yet, so they sit
+   half a tone under a bar that has something to report. */
+.cm-progress-empty .cm-progress-track { background: #23201b; }
+.cm-progress-empty .cm-progress-label { color: #383838; }
+.cm-progress-full .cm-progress-fill { background: var(--green); }
+.cm-progress-full .cm-progress-label { color: var(--green); }
+
+.cm-task-done {
+  text-decoration: line-through;
+  opacity: 0.8;
+}
+
+/* Editor Search Panel */
+.editor-search-panel {
+  position: absolute;
+  top: 10px;
+  right: 20px;
+  background: #211e19;
+  border: 0.5px solid #383530;
+  padding: 4px;
+  border-radius: var(--radius);
+  /* A column: find on top, the replacement row under it when it is open. */
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  z-index: 100;
+}
+
+.editor-search-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.editor-search-panel input {
+  background: #191611;
+  border: 0.5px solid #33302b;
+  border-radius: var(--radius);
+  padding: 4px 8px;
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  color: #d4d4d4;
+  outline: none;
+  width: 180px;
+}
+
+.editor-search-panel input:focus {
+  border-color: #a46500;
+}
+
+.editor-search-count {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-size: 10px;
+  color: #a46500;
+  opacity: 0.7;
+  padding: 0 4px;
+  min-width: 24px;
+  text-align: center;
+}
+
+.editor-search-btn {
+  background: #292621;
+  border: 0.5px solid #33302b;
+  border-radius: var(--radius);
+  color: #a0a0a0;
+  cursor: pointer;
+  font-size: 10px;
+  padding: 4px 8px;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.editor-search-btn:hover {
+  color: #d4d4d4;
+  border-color: #a46500;
+}
+
+.editor-search-nav {
+  padding: 2px 7px;
+  font-size: 12px;
+  line-height: 1;
+}
+.editor-search-nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+  border-color: #33302b;
+}
+
+.editor-search-close {
+  background: transparent;
+  border: none;
+  color: #555;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s;
+}
+
+.editor-search-close:hover {
+  color: #a46500;
+}
+.cm-custom-block-outer {
+  /* padding, not margin: CM6 measures padding into the block widget's height
+     but ignores margins, which left a ~1-line cursor offset below the block. */
+  padding: 12px 0;
+}
+
+/* Header bar above the block — has real height so it's never covered by renderers */
+.cm-block-header {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  height: 26px;
+  padding-right: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.cm-custom-block-outer:hover .cm-block-header {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cm-block-delete-btn {
+  width: 22px;
+  height: 22px;
+  background: rgba(180, 40, 40, 0.85);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cm-block-delete-btn:hover {
+  background: rgba(210, 50, 50, 1);
+}
+
+.cm-custom-block {
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: #23201b;
+  border: 0.5px solid #383530;
+}
+
+.cm-custom-block svg {
+  display: block;
+}
+
+/* Excalidraw: hide social/collab/help buttons */
+.excalidraw .collab-button,
+.excalidraw .help-icon,
+.excalidraw .layer-ui__wrapper__footer-right {
+  display: none !important;
+}
+
+/* Excalidraw: the opacity value bubble sits at the slider thumb; near the right
+   edge of the narrow docked panel it hits the container edge and wraps "100"
+   into a vertical 1-0-0 stack. */
+.excalidraw .range-wrapper .value-bubble {
+  white-space: nowrap;
+}
+
+/* ─── CODE BLOCK COPY BUTTON ─── */
+.cm-codeblock-container {
+  position: relative;
+  background: #23201b !important;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace !important;
+  border-left: 0.5px solid #383530;
+  border-right: 0.5px solid #383530;
+}
+
+.cm-codeblock-first {
+  border-top: 0.5px solid #383530;
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
+  /* Vertical spacing lives in .cm-codeblock-hidden height, not padding:
+     padding would push the gutter line number down onto the next line. */
+  min-height: 1.2em;
+}
+
+.cm-codeblock-last {
+  border-bottom: 0.5px solid #383530;
+  border-bottom-left-radius: var(--radius);
+  border-bottom-right-radius: var(--radius);
+  min-height: 1.2em;
+}
+
+.cm-codeblock-hidden {
+  /* Tall enough for the 11px gutter line number to sit without overlapping the
+     neighbour. Height (unlike margin) is measured by CM6, so no cursor offset. */
+  height: 18px !important;
+  min-height: 18px !important;
+  line-height: 0 !important;
+}
+
+/* Ensure hidden lines don't show any text but keep the container visible */
+.cm-codeblock-hidden {
+  color: transparent !important;
+}
+
+.cm-codeblock-copy-btn {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  background: #2f2c27;
+  color: #888;
+  border: 0.5px solid #3f3c37;
+  padding: 2px 8px;
+  font-size: 10px;
+  cursor: pointer;
+  z-index: 100; /* High z-index to stay above line content */
+  border-radius: var(--radius);
+  opacity: 0;
+  transition: all 0.15s;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+}
+
+.cm-codeblock-container:hover .cm-codeblock-copy-btn,
+.cm-codeblock-copy-btn:hover {
+  opacity: 1;
+}
+
+.cm-codeblock-copy-btn:hover {
+  background: #383530;
+  color: #ccc;
+  border-color: #a46500;
+}
+
+.cm-codeblock-copy-btn.copied {
+  color: #a46500;
+  border-color: #a46500;
+}
+
+/* Tab drag-reorder: insertion marker in the gap the tab would land in */
+.tab--drop-before::before,
+.tab-bar--drop-end::after {
+  content: "";
+  width: 2px;
+  background: rgba(164, 101, 0, 0.9);
+  pointer-events: none;
+}
+.tab--drop-before::before { position: absolute; left: -1px; top: 3px; bottom: 3px; }
+.tab-bar--drop-end::after { flex-shrink: 0; margin: 3px 0; }
+
+/* Kanban card pane: the opened card beside the board, as wide as the divider left it
+   (cardWidthCss, inline); on a window too narrow for that it gives way, the board keeps
+   its min-width. The divider draws the line between them. */
+.base-card-pane {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* "Link to block" picker: the block's text, its note on the right when it's another one. */
+.block-picker-item { display: flex; align-items: baseline; gap: 12px; }
+.block-picker-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.block-picker-heading { font-weight: 600; }
+.block-picker-note { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; opacity: 0.5; }
+
+/* The 🔗 at a block's mark: the links pointing at it. */
+.backlinks-backdrop { position: fixed; inset: 0; z-index: 999; }
+.backlinks-menu { z-index: 1000; min-width: 220px; max-width: 360px; }
+.backlinks-title { padding: 4px 10px 6px; font-size: 11px; opacity: 0.5; }
+.backlinks-empty { padding: 4px 10px 6px; font-size: 12px; opacity: 0.6; }
+.backlinks-menu .context-menu-item { display: flex; gap: 8px; align-items: baseline; }
+.backlinks-note { flex-shrink: 0; }
+.backlinks-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; opacity: 0.55; }
+
+/* A command's key, on the right of its row. */
+.command-palette-item { display: flex; align-items: center; gap: 12px; }
+.command-palette-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.command-palette-kbd {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-size: 10px;
+  color: #8a8a8a;
+  border: 0.5px solid #3a3631;
+  border-radius: var(--radius);
+  padding: 1px 6px;
+  background: #23201c;
+}
+/* ⌘O: the note's name first, its folder after it, quieter. */
+.command-palette-folder { margin-left: auto; padding-left: 12px; font-size: 11px; color: #6f6a62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+
+/* ─── CALLOUTS (callouts.ts) ─── */
+/* The panel behind a callout: under the text — a code block or a table inside keeps its
+   own background — and over the editor's (the scroller is the stacking context). */
+.cm-editor .cm-callout-layer { z-index: -1; }
+.cm-editor .cm-callout-panel { border: 1px solid transparent; border-radius: 8px; box-sizing: border-box; }
+/* The head line is the title, in the callout's colour; its padding is the gap above the
+   panel (callouts.ts, PANEL_GAP) and the room the colour button takes. The comment mark
+   before the title would colour it as a comment. */
+.cm-editor .cm-line.cm-callout-head { position: relative; padding-top: 14px; padding-right: 40px; color: var(--callout) !important; font-weight: 600; }
+.cm-editor .cm-line.cm-callout-head span:not(.cm-callout-btn) { color: inherit !important; font-style: normal !important; }
+/* No title yet, the caret on it: what goes there. */
+.cm-editor .cm-line.cm-callout-head--empty::before { content: attr(data-placeholder); position: absolute; left: 6px; opacity: 0.45; pointer-events: none; }
+/* The foot line holds nothing to see: just the gap under the panel. */
+.cm-editor .cm-line.cm-callout-foot { height: 16px; min-height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; }
+.cm-editor .cm-callout-btn { position: absolute; right: 4px; top: 14px; width: 14px; height: 14px; border-radius: 50%; background: var(--callout); cursor: pointer; opacity: 0.8; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25); }
+.cm-editor .cm-callout-btn:hover { opacity: 1; }
+/* The colour menu: the colours on offer, any other from the system's picker, and removal. */
+.cm-callout-menu { padding: 8px 4px 4px; }
+.cm-callout-swatches { display: grid; grid-template-columns: repeat(4, 22px); gap: 10px; padding: 2px 10px 10px; }
+.cm-callout-swatch { width: 22px; height: 22px; border-radius: 50%; border: none; padding: 0; background: var(--callout); cursor: pointer; }
+.cm-callout-swatch:hover { transform: scale(1.1); }
+.cm-callout-swatch.is-current { box-shadow: 0 0 0 2px #23201b, 0 0 0 4px var(--callout); }
+.cm-callout-custom { position: relative; display: block; }
+.cm-callout-custom input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: none; padding: 0; }

@@ -1,0 +1,590 @@
+/* ── Base View container ── */
+.base-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: #23201b;
+  color: #d4d4d4;
+}
+
+/* ── Toolbar ── */
+.base-toolbar {
+  display: flex;
+  flex-wrap: wrap; /* a board narrowed by the open card keeps every control */
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #322f2a;
+  flex-shrink: 0;
+}
+
+.base-folder-label {
+  font-size: 12.5px;
+  color: #858585;
+  font-family: ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.base-filter-input {
+  flex: 1;
+  max-width: 240px;
+  background: #322f2a;
+  border: 1px solid #3f3c37;
+  border-radius: var(--radius);
+  color: #d4d4d4;
+  font-size: 12.5px;
+  padding: 4px 8px;
+  outline: none;
+  font-family: ui-monospace, monospace;
+}
+
+.base-filter-input:focus {
+  border-color: #a46500;
+}
+
+.base-view-toggle {
+  display: flex;
+  gap: 2px;
+  background: #322f2a;
+  border-radius: var(--radius);
+  padding: 2px;
+}
+
+.base-view-toggle button {
+  background: transparent;
+  border: none;
+  color: #858585;
+  font-size: 12.5px;
+  padding: 3px 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-family: ui-monospace, monospace;
+  transition: background 0.1s;
+}
+
+.base-view-toggle button:hover {
+  background: #3f3c37;
+  color: #d4d4d4;
+}
+
+.base-view-toggle button.active {
+  background: #a46500;
+  color: #fff;
+}
+
+.base-groupby {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.base-groupby-label {
+  font-size: 12.5px;
+  color: #555;
+  font-family: ui-monospace, monospace;
+  white-space: nowrap;
+}
+
+.base-groupby-select {
+  background: #322f2a;
+  border: 1px solid #3f3c37;
+  border-radius: var(--radius);
+  color: #d4d4d4;
+  font-size: 12.5px;
+  font-family: ui-monospace, monospace;
+  padding: 3px 8px;
+  outline: none;
+  cursor: pointer;
+}
+
+.base-groupby-select:focus {
+  border-color: #a46500;
+}
+
+/* Sort by's direction: ↑ the field's order (the first option on top), ↓ reversed. */
+.base-sort-dir {
+  background: #322f2a;
+  border: 1px solid #3f3c37;
+  border-radius: var(--radius);
+  color: #d4d4d4;
+  font-size: 12.5px;
+  font-family: ui-monospace, monospace;
+  line-height: 1;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+.base-sort-dir:hover { background: #3a3630; }
+.base-sort-dir:focus-visible { outline: none; border-color: #a46500; }
+
+.base-record-count {
+  font-size: 12.5px;
+  color: #555;
+  font-family: ui-monospace, monospace;
+  margin-left: auto;
+}
+
+/* ── Table ── */
+.base-table-wrapper {
+  flex: 1;
+  overflow: auto;
+}
+
+.base-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-family: ui-monospace, monospace;
+}
+
+.base-th {
+  position: sticky;
+  top: 0;
+  overflow: visible;
+  background: #2a2722;
+  color: #858585;
+  text-align: left;
+  padding: 8px 12px;
+  border-bottom: 1px solid #383530;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  font-weight: normal;
+  font-size: 12.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.base-th:hover {
+  color: #d4d4d4;
+  background: #2f2c27;
+}
+
+.sort-arrow {
+  color: #a46500;
+}
+
+.base-row {
+  cursor: pointer;
+  border-bottom: 1px solid #2f2c27;
+  transition: background 0.1s;
+}
+
+.base-row:hover {
+  background: rgba(164, 101, 0, 0.06);
+}
+
+.base-row.active {
+  background: rgba(164, 101, 0, 0.12) !important;
+}
+
+.base-row.active .base-title-cell {
+  color: #a46500;
+}
+
+.base-td {
+  padding: 7px 12px;
+  color: #c0c0c0;
+  white-space: nowrap;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.base-title-cell {
+  color: #d4d4d4;
+  font-weight: 500;
+}
+
+/* ── Cards (Kanban) ── */
+.base-cards-board {
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex: 1;
+  align-items: flex-start;
+}
+
+.base-cards-column {
+  flex-shrink: 0;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  background: #2a2722;
+  border-radius: var(--radius);
+  /* Of the board's own height: a guess at the window chrome cut the column off
+     whenever the toolbar wrapped or an alarm banner was showing. */
+  max-height: 100%;
+}
+
+.base-cards-column-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #d4d4d4;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid #383530;
+  font-family: ui-monospace, monospace;
+  flex-shrink: 0;
+}
+
+/* A choice in its colour (the YAML window's), on a column, a card or in the table. */
+.base-chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--radius);
+  font-weight: 500;
+  line-height: 1.35;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.base-chip--card { padding: 0 6px; }
+.base-cards-column-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.base-cards-count {
+  font-size: 12.5px;
+  color: #555;
+  background: #383530;
+  border-radius: var(--radius);
+  padding: 1px 7px;
+  font-weight: normal;
+}
+
+.base-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.base-card {
+  background: #23201b;
+  border: 1px solid #383530;
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: border-color 0.1s, background 0.1s;
+}
+
+.base-card:hover {
+  border-color: #a46500;
+  background: rgba(164, 101, 0, 0.04);
+}
+
+.base-card.active {
+  border-color: #a46500;
+  background: rgba(164, 101, 0, 0.08);
+  box-shadow: inset 0 0 0 1px #a46500;
+}
+
+.base-card.active .base-card-title {
+  color: #a46500;
+}
+
+/* Keyboard focus: a ring outside the card, apart from the open card's border. A
+   shadow, not an outline — the app turns outlines off on [tabindex]:focus. */
+.base-cards-board .base-card:focus-visible {
+  border-color: #a46500;
+  box-shadow: 0 0 0 2px rgba(224, 164, 77, 0.55);
+}
+.base-cards-board .base-card.active:focus-visible {
+  box-shadow: inset 0 0 0 1px #a46500, 0 0 0 2px rgba(224, 164, 77, 0.55);
+}
+
+.base-card-title {
+  font-size: 12.5px;
+  color: #d4d4d4;
+  font-family: ui-monospace, monospace;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+/* A note's icon from the sidebar, before its name on a card or in the table. */
+.base-note-icon {
+  margin-right: 6px;
+}
+
+.base-card-field {
+  display: flex;
+  gap: 6px;
+  font-size: 12.5px;
+  font-family: ui-monospace, monospace;
+  margin-top: 3px;
+}
+
+.base-card-key {
+  color: #555;
+  flex-shrink: 0;
+}
+
+.base-card-val {
+  color: #a46500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Bulk-fill popover ── */
+.base-fill-wrap {
+  position: relative;
+  display: inline-flex;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+.base-fill-btn {
+  background: transparent;
+  border: none;
+  color: #666;
+  font-size: 12px;
+  line-height: 1;
+  padding: 0 3px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+.base-th:hover .base-fill-btn { opacity: 1; color: #a0a0a0; }
+.base-fill-btn:hover { color: #a46500 !important; opacity: 1 !important; }
+.base-fill-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 100;
+  min-width: 130px;
+  background: #24211c;
+  border: 0.5px solid #3f3c37;
+  border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  padding: 4px;
+}
+.base-fill-option {
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-family: ui-monospace, monospace;
+  color: #d4d4d4;
+  cursor: pointer;
+  border-radius: var(--radius);
+  white-space: nowrap;
+}
+.base-fill-option:hover {
+  background: rgba(164, 101, 0, 0.14);
+  color: #e0a44d;
+}
+.base-fill-divider {
+  height: 1px;
+  background: #322f2a;
+  margin: 4px 0;
+}
+.base-fill-clear { color: #666; font-size: 11.5px; }
+.base-fill-clear:hover { color: #e06c6c !important; background: rgba(224, 108, 108, 0.08) !important; }
+
+/* ── Empty state ── */
+.base-empty {
+  padding: 40px;
+  text-align: center;
+  color: #555;
+  font-size: 12.5px;
+  font-family: ui-monospace, monospace;
+}
+
+/* ── Folder filter popover ── */
+.base-folder-filter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.base-folder-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #322f2a;
+  border: 1px solid #3f3c37;
+  border-radius: var(--radius);
+  color: #d4d4d4;
+  font-size: 12.5px;
+  padding: 5px 9px;
+  cursor: pointer;
+  transition: border-color 0.1s, background 0.1s;
+}
+.base-folder-btn:hover { background: #3f3c37; }
+.base-folder-btn.active {
+  border-color: #a46500;
+  color: #e0a44d;
+}
+.base-folder-caret { font-size: 9px; color: #858585; }
+.base-folder-clear {
+  background: transparent;
+  border: none;
+  color: #858585;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+.base-folder-clear:hover { color: #d4d4d4; }
+
+.base-folder-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  min-width: 230px;
+  max-width: 320px;
+  background: #24211c;
+  border: 0.5px solid #3f3c37;
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  padding: 6px;
+}
+.base-folder-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 0.5px solid #322f2a;
+}
+.base-folder-modes label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #999;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.base-folder-modes label.active { color: #e0a44d; }
+.base-folder-modes input[type="radio"] { accent-color: #a46500; }
+
+.base-folder-list {
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.base-folder-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #cfcfcf;
+  padding: 4px 6px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.base-folder-item:hover { background: #2f2c27; }
+.base-folder-item input[type="checkbox"] { accent-color: #a46500; flex-shrink: 0; }
+.base-folder-empty {
+  font-size: 12px;
+  color: #555;
+  padding: 8px 6px;
+  text-align: center;
+}
+
+/* ── Scrollbars: thin, like the editor and What's new — Windows would otherwise
+   draw its classic wide bars on the board, the table and the column lists. ── */
+.base-cards-board::-webkit-scrollbar,
+.base-cards-list::-webkit-scrollbar,
+.base-table-wrapper::-webkit-scrollbar,
+.base-folder-list::-webkit-scrollbar { width: 8px; height: 8px; }
+.base-cards-board::-webkit-scrollbar-track,
+.base-cards-list::-webkit-scrollbar-track,
+.base-table-wrapper::-webkit-scrollbar-track,
+.base-folder-list::-webkit-scrollbar-track { background: transparent; }
+.base-cards-board::-webkit-scrollbar-thumb,
+.base-cards-list::-webkit-scrollbar-thumb,
+.base-table-wrapper::-webkit-scrollbar-thumb,
+.base-folder-list::-webkit-scrollbar-thumb { background: #383530; border-radius: 4px; border: 2px solid #1f1c17; }
+.base-cards-list::-webkit-scrollbar-thumb { border-color: #2a2722; }
+.base-cards-board::-webkit-scrollbar-thumb:hover,
+.base-cards-list::-webkit-scrollbar-thumb:hover,
+.base-table-wrapper::-webkit-scrollbar-thumb:hover,
+.base-folder-list::-webkit-scrollbar-thumb:hover { background: #5a5752; }
+.base-cards-board::-webkit-scrollbar-corner,
+.base-table-wrapper::-webkit-scrollbar-corner { background: transparent; }
+
+/* ── Card drag ── */
+.base-cards-column { border: 1px solid transparent; transition: border-color 0.1s; }
+.base-cards-column--drop { border-color: rgba(164, 101, 0, 0.6); }
+.base-cards-list { min-height: 48px; }
+/* Cards are clicked and dragged, never selected as text. */
+.base-cards-board { user-select: none; -webkit-user-select: none; }
+.base-card--dragging { opacity: 0.35; }
+.base-card--ghost {
+  position: fixed;
+  z-index: 1000;
+  width: 220px;
+  pointer-events: none;
+  border-color: #a46500;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  transform: rotate(1.5deg);
+}
+.base-card-slot { display: flex; flex-direction: column; gap: 6px; }
+.base-card-drop-line {
+  height: 2px;
+  border-radius: var(--radius);
+  background: #a46500;
+}
+.base-cards-empty {
+  color: #555;
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+  text-align: center;
+  padding: 14px 0;
+  border: 1px dashed #383530;
+  border-radius: var(--radius);
+}
+
+/* ── New card ── under the column's list, outside its scroll, so it's always there. */
+.base-card-add {
+  flex-shrink: 0;
+  margin: 0 8px 8px;
+  padding: 6px 8px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  color: #6f6a62;
+  font-size: 12.5px;
+  font-family: ui-monospace, monospace;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s, color 0.1s;
+}
+.base-card-add:hover,
+.base-card-add:focus-visible { background: #322f2a; color: #d4d4d4; }
+.base-card-new { flex-shrink: 0; padding: 0 8px 8px; }
+.base-card-new-input {
+  width: 100%;
+  background: #23201b;
+  border: 1px solid #a46500;
+  border-radius: var(--radius);
+  color: #d4d4d4;
+  font-size: 12.5px;
+  font-family: ui-monospace, monospace;
+  padding: 7px 10px;
+  outline: none;
+}
+.base-card-new-input::placeholder { color: #5f5a52; }
+
+/* ── Card menu ── the app's context menu, plus a "Move to" heading over the columns. */
+.base-card-menu-label {
+  padding: 5px 12px 3px;
+  font-size: 11px;
+  color: #6f6a62;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  user-select: none;
+}
+.base-card-menu-col { padding-left: 20px; }

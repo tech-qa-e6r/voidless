@@ -1,0 +1,57 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Default capabilities. fs: reads only, and on no static path — the open vault (and a templates folder picked outside it) is allowed at runtime by src-tauri/src/vault.rs (pick_vault/set_vault_root, allow_templates_folder), so page code can't read the rest of $HOME. fs:default is left out on purpose: it would let page code read the app's own data folder (settings.json, the trust lists) and create folders there. There is deliberately NO fs write/remove/rename/mkdir grant: every write goes through the vault_* commands in vault.rs, confined to the open vault. No store plugin either: settings.json is reached only through the settings_* commands (src-tauri/src/settings.rs).",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "fs:deny-default",
+    "fs:allow-exists",
+    "fs:allow-read-text-file",
+    "fs:allow-read-dir",
+    "fs:allow-read-file",
+    "fs:allow-stat",
+    "fs:allow-watch",
+    "fs:allow-unwatch",
+    {
+      "comment": "Only message dialogs (ask() in src/dialogs.ts). No open/save: a folder picked in plugin-dialog's open() is added to the fs read scope by the plugin itself, so page code could ask for the home folder under any title. The pickers the app needs are Rust's own (vault.rs pick_vault, pick_templates_folder).",
+      "identifier": "dialog:allow-message"
+    },
+    {
+      "comment": "Links only, not opener:default: it also grants an unscoped reveal_item_in_dir (page code could ask whether any path exists, or make Explorer reach an SMB host) and tel: links. Show in Finder/Explorer is vault.rs vault_reveal, which checks the path.",
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "http://*" },
+        { "url": "https://*" },
+        { "url": "mailto:*" }
+      ]
+    },
+    {
+      "comment": "plugin-http requests are made by Rust, so the webview CSP does not apply to them. This list bounds the target host only, not where data ends up: a caller's `proxy` option is not checked against it, and the Anthropic API (like the Google endpoints in connect-src) takes an attacker's own key — page code that runs (an approved plugin) can send anything out. The real boundary is not turning on untrusted plugins. The two wildcards that used to sit here were left over from the removed Web Parser; the only caller now is the Claude API (src/ai/anthropic.ts, src/plugins/anki/translate.ts). Everything Google goes through the webview's own fetch, under connect-src.",
+      "identifier": "http:default",
+      "allow": [{ "url": "https://api.anthropic.com/*" }]
+    },
+    "updater:default",
+    "process:default",
+    "process:allow-restart",
+    {
+      "comment": "Deny beats allow: even inside a vault, page code (a bug, or an approved plugin) doesn't read these. No vault is ever inside them. (A folder dropped on the window no longer joins the read scope: tauri.conf.json turns the window's file drop off.)",
+      "identifier": "fs:scope",
+      "deny": [
+        { "path": "$HOME/.ssh/**" },
+        { "path": "$HOME/.aws/**" },
+        { "path": "$HOME/.gnupg/**" },
+        { "path": "$HOME/.docker/**" },
+        { "path": "$HOME/.kube/**" },
+        { "path": "$HOME/.config/gh/**" },
+        { "path": "$HOME/.netrc" },
+        { "path": "$HOME/.npmrc" },
+        { "path": "$HOME/.tauri/**" },
+        { "path": "$HOME/.claude/**" },
+        { "path": "$HOME/Library/Keychains/**" },
+        { "path": "$HOME/**/.env" },
+        { "path": "$HOME/**/.env.*" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,226 @@
+/* Column editor — same shell, spacing and accent as the alarm modal, so the two
+   windows read as one interface. */
+
+.tcm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2100;
+  backdrop-filter: blur(2px);
+}
+
+.tcm-modal {
+  background: #23201b;
+  width: 400px;
+  max-width: calc(var(--app-width, 100vw) * 0.92);
+  max-height: calc(var(--app-height, 100vh) * 0.86);
+  border-radius: var(--radius);
+  border: 0.5px solid #383530;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  color: #d4d4d4;
+}
+/* It takes the focus when it opens (so its keys reach it) — no ring around the window. */
+.tcm-modal:focus { outline: none; }
+
+.tcm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 0.5px solid #2f2c27;
+  flex: none;
+}
+.tcm-title {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tcm-close {
+  background: none; border: none; color: #777; cursor: pointer;
+  font-size: 13px; padding: 2px 4px; border-radius: var(--radius);
+}
+.tcm-close:hover { background: #2f2c27; color: #ddd; }
+
+.tcm-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+}
+/* A long option list scrolls inside the window; macOS hides its overlay bar, Windows
+   would otherwise put a wide grey system one here (see the .cm-scroller styling). */
+.tcm-body::-webkit-scrollbar { width: 10px; }
+.tcm-body::-webkit-scrollbar-track { background: transparent; }
+.tcm-body::-webkit-scrollbar-thumb { background: #3f3c37; border-radius: 5px; border: 2px solid #23201b; }
+.tcm-body::-webkit-scrollbar-thumb:hover { background: #4f4c47; }
+
+.tcm-field { display: flex; flex-direction: column; gap: 7px; }
+.tcm-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #777; }
+.tcm-row { display: flex; gap: 6px; }
+.tcm-row--wrap { flex-wrap: wrap; }
+.tcm-hint { font-size: 11px; color: #777; line-height: 1.45; }
+
+.tcm-quick {
+  background: #2a2722;
+  border: 0.5px solid #3f3c37;
+  border-radius: var(--radius);
+  color: #d4d4d4;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.tcm-quick:hover { background: #33302b; border-color: #4f4c47; }
+.tcm-quick--danger:hover { border-color: #a33; color: #e88; }
+
+.tcm-opts { display: flex; flex-direction: column; gap: 6px; }
+.tcm-opt { display: flex; gap: 6px; align-items: center; border-radius: var(--radius); }
+/* Same grip as a table row's: the order here is the order a sort follows. */
+.tcm-opt-grip {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  color: #555;
+  font-size: 13px;
+  cursor: grab;
+  user-select: none;
+}
+.tcm-opt-grip:hover { color: #a46500; }
+.tcm-opt--dragging { opacity: 0.4; }
+.tcm-opt--dragging .tcm-opt-grip { cursor: grabbing; }
+.tcm-opt--drop-above { box-shadow: 0 -2px 0 #a46500; }
+.tcm-opt--drop-below { box-shadow: 0 2px 0 #a46500; }
+
+/* A native colour swatch is a chrome-heavy control by default: strip it back to a
+   flat square so the row reads as one field. */
+.tcm-opt-color {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0.5px solid #3f3c37;
+  border-radius: var(--radius);
+  background: #2a2722;
+  cursor: pointer;
+}
+.tcm-opt-color::-webkit-color-swatch-wrapper { padding: 3px; }
+.tcm-opt-color::-webkit-color-swatch { border: none; border-radius: var(--radius); }
+
+.tcm-opt-text {
+  flex: 1;
+  min-width: 0;
+  background: #2a2722;
+  border: 0.5px solid #3f3c37;
+  border-radius: var(--radius);
+  color: #d4d4d4;
+  padding: 6px 8px;
+  font-size: 13px;
+  font-family: inherit;
+}
+.tcm-opt-text:focus { outline: none; border-color: #a46500; }
+
+.tcm-opt-del {
+  flex: none;
+  background: none; border: none; color: #777; cursor: pointer;
+  font-size: 11px; padding: 4px 6px; border-radius: var(--radius);
+}
+.tcm-opt-del:hover { background: #2f2c27; color: #e88; }
+
+.tcm-add {
+  align-self: flex-start;
+  background: none;
+  border: 0.5px dashed #3f3c37;
+  border-radius: var(--radius);
+  color: #999;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.tcm-add:hover { border-color: #a46500; color: #d4d4d4; }
+
+/* Same shape as the tag chips rendered inside a table cell — colours come from
+   getChipStyle, so only the box is described here. */
+.tcm-chip {
+  border-radius: var(--radius);
+  padding: 4px 9px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tcm-chip:hover { filter: brightness(1.25); }
+
+.tcm-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 0.5px solid #2f2c27;
+  flex: none;
+}
+.tcm-foot-spacer { flex: 1; }
+
+.tcm-btn {
+  background: #2a2722;
+  border: 0.5px solid #3f3c37;
+  border-radius: var(--radius);
+  color: #d4d4d4;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.tcm-btn:hover { background: #33302b; }
+.tcm-btn--primary { background: #a46500; border-color: #a46500; color: #fff; }
+.tcm-btn--primary:hover { background: #b87200; }
+
+/* Column-type switch: the same pill the rest of the app uses for on/off, sized to
+   sit in a field next to its label. */
+.tcm-toggle {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #d4d4d4;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.tcm-toggle-track {
+  flex: none;
+  width: 32px;
+  height: 18px;
+  border-radius: var(--radius);
+  background: #383530;
+  border: 0.5px solid #3f3c37;
+  position: relative;
+  transition: background 0.12s ease;
+}
+.tcm-toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: var(--radius);
+  background: #8d8a85;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.tcm-toggle:hover .tcm-toggle-track { border-color: #4f4c47; }
+.tcm-toggle--on .tcm-toggle-track { background: #a46500; border-color: #a46500; }
+.tcm-toggle--on .tcm-toggle-knob { transform: translateX(14px); background: #fff; }
