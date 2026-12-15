@@ -7,9 +7,12 @@ name: Release
 #
 # Start a release with the full 40-character SHA of a commit on main:
 #   gh workflow run release.yml -R tech-qa-e6r/voidless -f source_sha=<sha>
+# N in the tag vYY.M.D.N is today's highest + 1. To skip a number whose tag GitHub won't take
+# (under immutable releases a published release's tag stays taken for good, even once the
+# release is deleted), add -f build_number=<N>.
 #
 # Jobs:
-#   prepare  checks source_sha's format and picks the build number. No checkout, no secrets.
+#   prepare  checks the inputs and picks the build number. No checkout, no secrets.
 #   build    macOS + Windows matrix behind the `release` environment (a reviewer approves the run
 #            first). Checks out source_sha, refuses it unless main contains it, builds and signs,
 #            and uploads the installers + .sig files as run artifacts. Its token is read-only, so
@@ -40,6 +43,10 @@ on:
         description: Full 40-character SHA of the commit on main to build
         required: true
         type: string
+      build_number:
+        description: "Optional: N in vYY.M.D.N, above today's highest (empty: today's highest + 1)"
+        required: false
+        type: string
 
 # Least privilege by default; a job that needs more asks for it below.
 permissions:
@@ -53,7 +60,8 @@ concurrency:
 jobs:
   # Pick the build number ONCE (shared by both matrix jobs so they produce the same
   # version and merge into one release). Per-day counter that resets daily: count
-  # today's existing releases (vYY.M.D.N, drafts included) and take max + 1.
+  # today's existing releases (vYY.M.D.N, drafts included) and take max + 1, or the
+  # build_number input if it is above that max.
   prepare:
     runs-on: ubuntu-latest
     # Write only so the listing includes DRAFT releases (a read-only token doesn't see them,
@@ -77,11 +85,22 @@ jobs:
         id: bn
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WANTED: ${{ inputs.build_number }}
         run: |
           core="$(date -u +%y).$(date -u +%-m).$(date -u +%-d)"
           max=$(gh release list --repo "${{ github.repository }}" --limit 200 --json tagName \
                 --jq "[.[].tagName | select(startswith(\"v${core}.\")) | ltrimstr(\"v${core}.\") | tonumber] | max // 0")
-          echo "build_number=$((max + 1))" >> "$GITHUB_OUTPUT"
+          n=$((max + 1))
+          # A number given by hand only skips ahead, never onto one today already has (a release
+          # or a draft). The pattern is checked first, so (( )) never sees the raw input.
+          if [ -n "$WANTED" ]; then
+            if [[ ! "$WANTED" =~ ^[1-9][0-9]{0,2}$ ]] || (( WANTED <= max )); then
+              echo "::error::build_number must be a whole number from $((max + 1)) to 999"
+              exit 1
+            fi
+            n=$WANTED
+          fi
+          echo "build_number=$n" >> "$GITHUB_OUTPUT"
 
   build:
     needs: prepare
