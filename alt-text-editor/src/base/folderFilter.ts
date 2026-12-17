@@ -9,9 +9,11 @@ export function folderIsUnder(recFolder: string, selected: string): boolean {
   return recFolder === selected || recFolder.startsWith(selected + "/");
 }
 
-// All folders present in the records plus their ancestors, sorted; "" = root level.
-export function deriveFolders(records: BaseRecord[]): string[] {
-  const set = new Set<string>();
+// The folders the filter offers, sorted: every folder the board's scan walked (`scanned`,
+// empty ones too — built from the notes alone, a folder without one wasn't listed), plus
+// the notes' folders and their ancestors; "" = root level, listed when notes lie there.
+export function deriveFolders(records: BaseRecord[], scanned: string[] = []): string[] {
+  const set = new Set<string>(scanned);
   for (const r of records) {
     const f = r._folder ?? "";
     set.add(f);

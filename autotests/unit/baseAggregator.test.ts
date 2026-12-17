@@ -7,10 +7,14 @@ const tree: Record<string, { name: string; isDirectory: boolean }[]> = {
   "/v": [
     { name: "a.md", isDirectory: false }, { name: "Work", isDirectory: true }, { name: ".hidden", isDirectory: true },
     { name: "node_modules", isDirectory: true }, { name: "🔴 logs", isDirectory: true }, { name: "pic.png", isDirectory: false },
+    { name: "YouTube", isDirectory: true }, { name: "Empty", isDirectory: true },
   ],
   "/v/node_modules": [{ name: "readme.md", isDirectory: false }],
   "/v/🔴 logs": [{ name: "log.md", isDirectory: false }],
-  "/v/Work": [{ name: "b.md", isDirectory: false }],
+  "/v/Work": [{ name: "b.md", isDirectory: false }, { name: "Sub", isDirectory: true }],
+  "/v/Work/Sub": [],
+  "/v/YouTube": [{ name: "YOUTUBE.base", isDirectory: false }],
+  "/v/Empty": [],
 };
 const files: Record<string, string> = {
   "/v/a.md": "---\nstatus: todo\n---\n", "/v/Work/b.md": "body", "/v/node_modules/readme.md": "", "/v/🔴 logs/log.md": "",
@@ -29,10 +33,11 @@ vi.mock("../../alt-text-editor/node_modules/@tauri-apps/plugin-fs", () => ({
   }),
 }));
 
-const { aggregateRecords } = await import("../../alt-text-editor/src/base/aggregator");
+const { aggregateBoard } = await import("../../alt-text-editor/src/base/aggregator");
+const aggregateRecords = async (vault: string, folder: string) => (await aggregateBoard(vault, folder)).records;
 const fs = await import("../../alt-text-editor/node_modules/@tauri-apps/plugin-fs");
 
-describe("aggregateRecords", () => {
+describe("aggregateBoard", () => {
   it.each([".", "", "./", "/v/"])("a vault-root board (folder %j) reads plain card paths", async (folder) => {
     const recs = await aggregateRecords("/v", folder);
     expect(recs.map((r) => [r._path, r._folder])).toEqual([["/v/a.md", ""], ["/v/Work/b.md", "Work"]]);
@@ -49,11 +54,17 @@ describe("aggregateRecords", () => {
     async (folder) => {
       vi.mocked(fs.readDir).mockClear();
       vi.mocked(fs.readTextFile).mockClear();
-      expect(await aggregateRecords("/v", folder)).toEqual([]);
+      expect(await aggregateBoard("/v", folder)).toEqual({ records: [], folders: [] });
       expect(fs.readDir).not.toHaveBeenCalled();
       expect(fs.readTextFile).not.toHaveBeenCalled();
     },
   );
+  // The folder filter lists these: built from the notes alone, a folder holding only a
+  // board (YouTube) or nothing at all wasn't offered until its first note.
+  it("lists every folder under the board, notes or not, skipping what the scan skips", async () => {
+    expect((await aggregateBoard("/v", ".")).folders.sort()).toEqual(["Empty", "Work", "Work/Sub", "YouTube"]);
+    expect((await aggregateBoard("/v", "Work")).folders).toEqual(["Sub"]);
+  });
   it("an absolute folder inside the vault (old boards) is read as before", async () => {
     const recs = await aggregateRecords("/v", "/v/Work");
     expect(recs.map((r) => r._path)).toEqual(["/v/Work/b.md"]);

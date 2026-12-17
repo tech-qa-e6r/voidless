@@ -91,7 +91,7 @@ import { updateBaseKeys, EMPTY_GROUP, resolveVaultPath, movedPath, remapBaseAfte
 import { insideVault } from "./vaultPath";
 import { IMAGE_EXTS, imageMime, unembeddableName } from "./vaultImages";
 import { planImport } from "./fileImport";
-import { aggregateRecords } from "./base/aggregator";
+import { aggregateBoard } from "./base/aggregator";
 import { scalarText } from "./base/frontmatter";
 import { TemplateEditor, TemplateField, buildFrontmatter } from "./TemplateEditor";
 import { applyTemplateVars, extractFileName, parseFieldOptions, formatDate as formatDateText, formatTime as formatTimeText, templateNames, templatesDirFor, templatesSettingFor, mappedTemplateFor, remapFolderTemplateMap } from "./templateFields";
@@ -701,6 +701,7 @@ function App() {
   const activeBaseConfigRef = useRef<BaseConfig | null>(null);
   React.useEffect(() => { activeBaseConfigRef.current = activeBaseConfig; }, [activeBaseConfig]);
   const [baseRecords, setBaseRecords] = React.useState<BaseRecord[]>([]);
+  const [baseFolders, setBaseFolders] = React.useState<string[]>([]);
   const [baseGroupBy, setBaseGroupBy] = React.useState<string>("");
   const [baseView, setBaseView] = React.useState<"table" | "cards">("table");
   const [baseFilter, setBaseFilter] = React.useState("");
@@ -3380,7 +3381,7 @@ function App() {
       triggerSaveSession();
       // Another board's cards must not linger while this one loads; the same board
       // (clicked again, reloaded) keeps its cards instead of blinking empty.
-      if (isNewBase) setBaseRecords([]);
+      if (isNewBase) { setBaseRecords([]); setBaseFolders([]); }
       await loadBoardRecords(config.folder);
     } catch (e) { console.error("Failed to open base:", e); }
   };
@@ -3392,8 +3393,11 @@ function App() {
     const vault = vaultPathRef.current;
     if (!vault) return;
     const seq = ++boardLoadSeqRef.current;
-    const records = await aggregateRecords(vault, folder);
-    if (seq === boardLoadSeqRef.current && activeBaseConfigRef.current) setBaseRecords(records);
+    const { records, folders } = await aggregateBoard(vault, folder);
+    if (seq === boardLoadSeqRef.current && activeBaseConfigRef.current) {
+      setBaseRecords(records);
+      setBaseFolders(folders);
+    }
   };
 
   // Board settings live in the .base file itself (the board's source of truth, synced
@@ -6145,6 +6149,7 @@ function App() {
               <BaseView
                 config={activeBaseConfig}
                 records={baseRecords}
+                folders={baseFolders}
                 onOpenFile={openBaseFile}
                 groupBy={baseGroupBy}
                 onGroupByChange={handleBaseGroupByChange}

@@ -35,6 +35,13 @@ describe("deriveFolders", () => {
     const records = [rec("work/archive"), rec("work"), rec(""), rec("inbox")];
     expect(deriveFolders(records)).toEqual(["", "inbox", "work", "work/archive"]);
   });
+
+  it("adds the scanned folders without notes, once, in order; root only with notes there", () => {
+    const records = [rec("work"), rec("АРХИВ")];
+    expect(deriveFolders(records, ["work", "YouTube", "WORKOUT", "work/empty"]))
+      .toEqual(["work", "work/empty", "WORKOUT", "YouTube", "АРХИВ"]);
+    expect(deriveFolders([], ["YouTube"])).toEqual(["YouTube"]);
+  });
 });
 
 describe("recordPassesFolderFilter", () => {

@@ -18,6 +18,9 @@ interface Props {
   /** What the toolbar calls the folder the board covers (the vault's name for its root). */
   folderLabel?: string;
   records: BaseRecord[];
+  /** Every folder under the board's folder, notes or not (the scan's): the folder filter
+   *  lists them beside the notes' own. */
+  folders?: string[];
   /** Show a card beside the board. `toggle`: the open card again closes it; `focus`:
    *  its editor takes the keyboard. Both default to true (a click). */
   onOpenFile: (path: string, how?: { toggle?: boolean; focus?: boolean }) => void;
@@ -855,7 +858,7 @@ function FolderFilterPopover({ folders, mode, selected, onChange }: FolderFilter
 // ── BaseView (orchestrator) ───────────────────────────────────────────────────
 
 export function BaseView({
-  config, folderLabel, records, onOpenFile,
+  config, folderLabel, records, folders, onOpenFile,
   groupBy, onGroupByChange,
   view, onViewChange,
   filter, onFilterChange,
@@ -907,7 +910,7 @@ export function BaseView({
     return out;
   }, [derivedCols, templateFields, groupBy, sortBy]);
   // Every folder under the board, filtered or not — the picker is where they're chosen.
-  const availableFolders = useMemo(() => deriveFolders(records), [records]);
+  const availableFolders = useMemo(() => deriveFolders(records, folders), [records, folders]);
 
   const filtered = shown.filter((r) => recordMatches(r, filter));
 
