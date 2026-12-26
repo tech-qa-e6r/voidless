@@ -1,0 +1,584 @@
+/* ─── PDF READER (src/pdf) ───
+   Everything lives under .pdfv. Palette as App.css: the editor's #1b1916, the tab bar's
+   #1f1c17, menus like .context-menu, the amber accent. Class names of transient popups end
+   in -popover (App's Esc checks look for that); nothing persistent here may carry
+   "-popover", "-overlay" or "-backdrop" in its name. */
+
+.pdfv {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #1b1916;
+  color: #ccc;
+  font-size: 12.5px;
+  /* The system's parts of the fields dark too (a scrollbar corner, a number field). */
+  color-scheme: dark;
+  --pdfv-dark: invert(0.9) hue-rotate(180deg) sepia(0.1);
+  /* The toolbar and the find bar fold by the reader's width (a narrow pane). */
+  container-type: inline-size;
+}
+/* A drag selects the pages' text, never the chrome round them. The strip itself keeps
+   the default, as pdf.js's viewer does: its selection fix (pdfTextSelect.ts) needs it. */
+.pdfv-toolbar, .pdfv-findbar, .pdfv-side, .pdfv-pop, .pdfv-state { user-select: none; -webkit-user-select: none; }
+.pdfv button:focus-visible { outline: 1px solid #e8b463; outline-offset: 1px; }
+
+/* ── States: loading, password, couldn't open ── */
+.pdfv-state { flex: 1; display: flex; align-items: center; justify-content: center; }
+.pdfv-state-text { color: #555; font-family: monospace; font-size: 13px; }
+.pdfv-password {
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background: #23201b;
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+.pdfv-password-title { color: #ccc; font-size: 13px; line-height: 1.4; }
+.pdfv-password-wrong { color: #c06060; font-size: 12px; }
+.pdfv-password-actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+.pdfv-field {
+  height: 26px;
+  padding: 0 8px;
+  background: #191611;
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  color: #ddd;
+  font: inherit;
+  font-size: 12.5px;
+}
+.pdfv-field:focus { border-color: #a46500; }
+.pdfv-field--wrong, .pdfv-field--wrong:focus { border-color: rgba(192, 80, 80, 0.75); }
+
+.pdfv-btn {
+  background: transparent;
+  border: 0.5px solid #383530;
+  color: #999;
+  border-radius: var(--radius);
+  cursor: pointer;
+  padding: 3px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  transition: color 0.1s, background 0.1s, border-color 0.1s;
+}
+.pdfv-btn:hover:not(:disabled) { color: #ccc; background: #27241f; }
+.pdfv-btn:disabled { opacity: 0.45; cursor: default; }
+.pdfv-btn--accent { color: #e8b463; border-color: rgba(232, 180, 99, 0.45); }
+.pdfv-btn--accent:hover:not(:disabled) { color: #f2c67e; background: rgba(164, 101, 0, 0.15); }
+
+/* ── Toolbar: thin, like the pane's tab bar ── */
+.pdfv-toolbar {
+  flex-shrink: 0;
+  height: 30px;
+  display: grid;
+  /* Zoom in the middle while the sides fit; never under them (a narrow pane): each side
+     is at least as wide as what's in it. */
+  grid-template-columns: minmax(max-content, 1fr) max-content minmax(max-content, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  background: #1f1c17;
+  border-bottom: 0.5px solid #2a2722;
+}
+.pdfv-toolbar-start, .pdfv-toolbar-mid, .pdfv-toolbar-end { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.pdfv-toolbar-end { justify-content: flex-end; }
+
+.pdfv-tool {
+  height: 22px;
+  min-width: 24px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  color: #999;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.1s, background 0.1s;
+}
+.pdfv-tool:hover:not(:disabled) { color: #ddd; background: #2a2620; }
+.pdfv-tool:disabled { opacity: 0.35; cursor: default; }
+.pdfv-tool--on { color: #e8b463; }
+.pdfv-tool--on:hover:not(:disabled) { color: #f2c67e; }
+
+.pdfv-pagebox { display: flex; align-items: center; margin-left: 6px; white-space: nowrap; }
+.pdfv-page-field {
+  height: 20px;
+  min-width: 3ch;
+  padding: 0 4px;
+  background: #191611;
+  border: 0.5px solid #33302b;
+  border-radius: var(--radius);
+  color: #ddd;
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pdfv-page-field:focus { border-color: #a46500; }
+.pdfv-page-count { margin-left: 6px; color: #77736b; font-size: 12px; font-variant-numeric: tabular-nums; }
+/* Narrow (a reader to the side): the toolbar folds from the middle out, so the side's own
+   buttons at its end (dock, ✕) always show — first the page count and the zoom's −/+ (the
+   menu and ⌘+/− stay; room for page labels like "(xviii / 1200)" and Windows' wider font),
+   then bookmark and dark pages (⌘D stays), then the zoom menu. */
+@container (max-width: 470px) { .pdfv-page-count, .pdfv-zoom-step { display: none; } }
+@container (max-width: 300px) { .pdfv-tool--fold { display: none; } }
+@container (max-width: 240px) { .pdfv-toolbar-mid { display: none; } .pdfv-toolbar-end { grid-column: 3; } }
+
+.pdfv-zoom { min-width: 64px; font-variant-numeric: tabular-nums; color: #bbb; }
+/* Beside the notes ↔ the whole area, set a little apart from the reader's own tools. */
+.pdfv-tool--dock { margin-left: 6px; }
+/* To the side, the toolbar lines up with the panes' tab bar across the divider. */
+.pdf-dock:not(.pdf-dock--full) .pdfv-toolbar { height: 24px; }
+/* The way out of a docked reader still loading, locked or broken (no toolbar yet)... */
+.pdfv-dock-corner { position: absolute; top: 4px; right: 6px; z-index: 2; display: flex; align-items: center; gap: 2px; }
+/* ...and of the webview's own viewer (pdf.js can't run): a strip above its frame. */
+.pdfv-native-docked { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.pdfv-dockstrip {
+  flex-shrink: 0;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 0 6px;
+  background: #1f1c17;
+  border-bottom: 0.5px solid #2a2722;
+}
+
+/* The fit menu: a menu as .context-menu draws one. */
+.pdfv-menu-wrap { position: relative; }
+.pdfv-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  background: #23201b;
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+.pdfv-menu-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 6px 12px;
+  background: transparent;
+  border: none;
+  color: #888;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s, color 0.1s;
+}
+.pdfv-menu-item:hover, .pdfv-menu-item:focus { background: #2d2a25; color: #ccc; outline: none; }
+.pdfv-menu-item--on, .pdfv-menu-item--on:hover, .pdfv-menu-item--on:focus { color: #e8b463; }
+.pdfv-menu-keys { color: #555; font-size: 11.5px; }
+.pdfv-menu-sep { height: 0.5px; background: #2f2c27; margin: 3px 0; }
+
+/* ── Find bar, under the toolbar ── */
+.pdfv-findbar {
+  flex-shrink: 0;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  overflow: hidden;
+  background: #1f1c17;
+  border-bottom: 0.5px solid #2a2722;
+  color: #77736b;
+}
+/* At the right; in a pane too narrow for it, cut at the right rather than past the left
+   edge (where justify-content: flex-end would push it). */
+.pdfv-findbar > :first-child { margin-left: auto; flex-shrink: 0; }
+.pdfv-find-field {
+  flex: 0 1 220px;
+  min-width: 80px;
+  height: 22px;
+  margin-left: 2px;
+  padding: 0 7px;
+  background: #191611;
+  border: 0.5px solid #33302b;
+  border-radius: var(--radius);
+  color: #ddd;
+  font: inherit;
+  font-size: 12.5px;
+}
+.pdfv-find-field:focus { border-color: #a46500; }
+.pdfv-find-status { flex-shrink: 0; min-width: 64px; padding: 0 4px; text-align: center; font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pdfv-find-status--none { color: #c06060; }
+
+/* ── Body: sidebar and pages ── */
+.pdfv-body { flex: 1; min-height: 0; display: flex; }
+
+/* As wide as the app's own sidebar: three tabs fit in either language. */
+.pdfv-side {
+  width: 190px;
+  flex-shrink: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #1d1a15;
+  border-right: 0.5px solid #2a2722;
+}
+.pdfv-side-tabs { flex-shrink: 0; display: flex; gap: 2px; padding: 6px; border-bottom: 0.5px solid #2a2722; }
+.pdfv-side-tab {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 2px;
+  background: transparent;
+  border: 0.5px solid transparent;
+  border-radius: var(--radius);
+  color: #888;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color 0.1s, background 0.1s;
+}
+.pdfv-side-tab:hover { color: #ccc; }
+.pdfv-side-tab--on, .pdfv-side-tab--on:hover { color: #e8b463; background: rgba(164, 101, 0, 0.12); border-color: rgba(232, 180, 99, 0.3); }
+
+.pdfv-side-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; position: relative; }
+/* Own scroll containers, own scrollbars (as .cm-editor .cm-scroller's in App.css). */
+.pdfv-side-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.pdfv-side-scroll::-webkit-scrollbar-track { background: #1d1a15; }
+.pdfv-side-scroll::-webkit-scrollbar-thumb { background: #383530; border-radius: 4px; border: 2px solid #1d1a15; }
+.pdfv-side-scroll::-webkit-scrollbar-thumb:hover { background: #5a5752; }
+.pdfv-side-scroll::-webkit-scrollbar-corner { background: #1d1a15; }
+
+/* Pages: thumbnails */
+.pdfv-thumbs { position: relative; }
+.pdfv-thumb {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: #77736b;
+  cursor: pointer;
+}
+.pdfv-thumb-box {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 0.5px #33302b;
+  transition: box-shadow 0.1s;
+}
+.pdfv-thumb-img { position: absolute; inset: 0; overflow: hidden; border-radius: 2px; background: #fff; }
+.pdfv-thumb-img img { display: block; width: 100%; height: 100%; }
+.pdfv--dark .pdfv-thumb-img { filter: var(--pdfv-dark); }
+.pdfv-thumb:hover .pdfv-thumb-box { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 1px #5a5752; }
+.pdfv-thumb--current .pdfv-thumb-box,
+.pdfv-thumb--current:hover .pdfv-thumb-box { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 0 2px #e8b463; }
+.pdfv-thumb-label { height: 14px; line-height: 14px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.pdfv-thumb--current .pdfv-thumb-label { color: #e8b463; }
+/* A page with a bookmark or highlights. */
+.pdfv-thumb-mark {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e8b463;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.3);
+}
+
+/* Contents */
+.pdfv-toc { padding: 4px 0 8px; }
+.pdfv-toc-row { display: flex; align-items: center; gap: 1px; min-height: 24px; padding-right: 6px; }
+.pdfv-twisty {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: #77736b;
+  cursor: pointer;
+}
+.pdfv-twisty svg { transition: transform 0.15s; }
+.pdfv-twisty--open svg { transform: rotate(90deg); }
+.pdfv-toc-title {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 4px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  color: #aaa;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.pdfv-toc-title:hover { color: #ddd; background: #27241f; }
+.pdfv-toc-row--here .pdfv-toc-title { color: #e8b463; }
+.pdfv-toc-page { flex-shrink: 0; color: #5d5850; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* Marks */
+.pdfv-marks-list { padding-bottom: 8px; }
+.pdfv-side-head { padding: 10px 10px 4px; color: #77736b; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.pdfv-side-sub { padding: 6px 10px 2px; color: #5d5850; font-size: 11px; }
+.pdfv-side-empty { padding: 14px 12px; color: #5d5850; font-size: 12px; line-height: 1.5; }
+.pdfv-mark-row { display: flex; align-items: center; padding: 0 4px; }
+.pdfv-mark-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 6px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  color: #bbb;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.pdfv-mark-main:hover { background: #27241f; }
+.pdfv-mark-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pdfv-mark-text--quote {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  line-height: 1.35;
+  color: #aaa;
+}
+.pdfv-mark-page { flex-shrink: 0; color: #5d5850; font-size: 11px; font-variant-numeric: tabular-nums; }
+.pdfv-mark-remove {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  color: #77736b;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.1s, color 0.1s;
+}
+.pdfv-mark-row:hover .pdfv-mark-remove, .pdfv-mark-row:focus-within .pdfv-mark-remove { opacity: 1; }
+.pdfv-mark-remove:hover { color: #c05050; background: #2a1a1a; }
+.pdfv-mark-field { flex: 1; min-width: 0; height: 24px; margin: 1px 0; }
+.pdfv-swatch { width: 8px; height: 8px; margin-top: 4px; flex-shrink: 0; border-radius: 50%; }
+
+/* ── The strip of pages ── */
+.pdfv-scroll { flex: 1; min-width: 0; min-height: 0; position: relative; overflow: auto; background: #1b1916; }
+.pdfv-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.pdfv-scroll::-webkit-scrollbar-track { background: #1b1916; }
+.pdfv-scroll::-webkit-scrollbar-thumb { background: #383530; border-radius: 4px; border: 2px solid #1b1916; }
+.pdfv-scroll::-webkit-scrollbar-thumb:hover { background: #5a5752; }
+.pdfv-scroll::-webkit-scrollbar-corner { background: #1b1916; }
+.pdfv-strip { position: relative; }
+/* Opening at the last spot: nothing shows until the view is there. */
+.pdfv-strip--hidden { visibility: hidden; }
+
+.pdfv-page {
+  position: absolute;
+  direction: ltr;
+  /* A page is content, as a picture is: a Windows contrast theme recolours neither it nor
+     what's drawn on it — a highlight turned into the theme's background would hide the
+     words (pdf.js's viewer does the same). The popover on it is chrome again. */
+  forced-color-adjust: none;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45), 0 0 0 0.5px rgba(0, 0, 0, 0.5);
+  /* The text layer sizes itself by these (pdf.js web/pdf_viewer.css .pdfViewer .page). */
+  --scale-factor: 1;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+}
+.pdfv-canvas { position: absolute; inset: 0; overflow: hidden; background: #fff; }
+/* Stretched to the box: a zoom shows the old drawing scaled until the new one is in. */
+.pdfv-canvas canvas { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 100%; }
+/* Dark pages: the paper and the ink turned round, warm. Pictures turn too — as in
+   any reader's dark mode. */
+.pdfv--dark .pdfv-page { background: #1e1c19; }
+.pdfv--dark .pdfv-canvas { filter: var(--pdfv-dark); }
+
+/* Highlights: multiplied into the page, as a marker on paper; on dark pages added onto
+   it with deeper tones, so the light text stays readable. */
+.pdfv-marks { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }
+.pdfv--dark .pdfv-marks { mix-blend-mode: screen; }
+.pdfv-hl { position: absolute; border-radius: 2px; }
+.pdfv-hl--yellow { background: #f7d96b; }
+.pdfv-hl--green { background: #b4e09b; }
+.pdfv-hl--blue { background: #a7cbf0; }
+.pdfv-hl--pink { background: #f3b2c8; }
+.pdfv--dark .pdfv-hl--yellow { background: #6e5a17; }
+.pdfv--dark .pdfv-hl--green { background: #2f5a26; }
+.pdfv--dark .pdfv-hl--blue { background: #24476e; }
+.pdfv--dark .pdfv-hl--pink { background: #6d2c45; }
+.pdfv-hl--active { box-shadow: 0 0 0 1px rgba(176, 113, 0, 0.75); }
+.pdfv--dark .pdfv-hl--active { box-shadow: 0 0 0 1px rgba(232, 180, 99, 0.6); }
+
+/* Find matches (the editor's ⌘F colours), the current one stronger. */
+.pdfv-found { position: absolute; inset: 0; pointer-events: none; }
+.pdfv-match {
+  position: absolute;
+  margin: -1px;
+  padding: 1px;
+  box-sizing: content-box;
+  border-radius: 2px;
+  background: rgba(200, 180, 40, 0.3);
+  box-shadow: 0 0 0 1px rgba(200, 180, 40, 0.6);
+}
+.pdfv-match--current { background: rgba(232, 140, 20, 0.42); box-shadow: 0 0 0 1.5px #d07a00; }
+
+/* Links over the text: a click opens them, a drag can't start a selection there. */
+.pdfv-links { position: absolute; inset: 0; pointer-events: none; }
+.pdfv-link { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 2px; }
+.pdfv-link:hover { background: rgba(0, 120, 220, 0.08); box-shadow: 0 0 0 1px rgba(0, 120, 220, 0.25); }
+
+/* ── The text layer: transparent text over the canvas, to select and copy (pdf.js
+   web/text_layer_builder.css, rules unnested; Apache-2.0) ── */
+.pdfv-text { position: absolute; inset: 0; }
+.pdfv .textLayer {
+  color-scheme: only light;
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 0;
+  --total-scale-factor: calc(var(--scale-factor) * var(--user-unit, 1));
+  /* The font size is multiplied by the browser's minimum size and the span scaled back
+     by its inverse: the minimum doesn't apply, the spans match the canvas's text. */
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.pdfv .textLayer span,
+.pdfv .textLayer br {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pdfv .textLayer > :not(.markedContent),
+.pdfv .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.pdfv .textLayer .markedContent { display: contents; }
+.pdfv .textLayer span[role="img"] { user-select: none; -webkit-user-select: none; cursor: default; }
+.pdfv .textLayer ::selection { background: rgba(232, 160, 60, 0.38); color: transparent; }
+/* A line break's selection is a block across the page in Chromium (pdf.js #13840). */
+.pdfv .textLayer br::selection { background: transparent; }
+.pdfv--dark .textLayer ::selection { background: rgba(232, 160, 60, 0.45); }
+.pdfv .textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pdfv .textLayer.selecting .endOfContent { top: 0; }
+/* A page's own /Rotate: the layer is laid out upright and turned (pdf.js pdf_viewer.css). */
+.pdfv .textLayer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.pdfv .textLayer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.pdfv .textLayer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+
+/* ── The popover by a selection or a highlight: colours, Copy, Delete ── */
+.pdfv-pop {
+  position: absolute;
+  z-index: 20;
+  forced-color-adjust: auto;
+  transform: translate(-50%, 6px);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 6px;
+  background: #23201b;
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+}
+.pdfv-pop--above { transform: translate(-50%, calc(-100% - 6px)); }
+.pdfv-dot {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+.pdfv-dot:hover { transform: scale(1.12); }
+.pdfv-dot--on { box-shadow: 0 0 0 2px #23201b, 0 0 0 3.5px #e8b463; }
+/* The colours are what they say: a contrast theme keeps them (and the thumbnails' dot). */
+.pdfv-dot, .pdfv-swatch, .pdfv-thumb-mark { forced-color-adjust: none; }
+.pdfv-dot--yellow, .pdfv-swatch--yellow { background: #f2c94c; }
+.pdfv-dot--green, .pdfv-swatch--green { background: #77c172; }
+.pdfv-dot--blue, .pdfv-swatch--blue { background: #64a0dc; }
+.pdfv-dot--pink, .pdfv-swatch--pink { background: #e683a8; }
+.pdfv-pop-sep { width: 0.5px; height: 16px; margin: 0 2px; background: #383530; }
+.pdfv-pop-btn {
+  width: 24px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  color: #999;
+  cursor: pointer;
+}
+.pdfv-pop-btn:hover { color: #ccc; background: #2d2a25; }
+.pdfv-pop-btn--delete:hover { color: #c05050; background: #2a1a1a; }
+/* Fields in that chrome still take a caret and a selection (older WebKit didn't). */
+.pdfv input { user-select: text; -webkit-user-select: text; }

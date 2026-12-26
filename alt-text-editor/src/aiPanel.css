@@ -1,0 +1,400 @@
+/* The AI window beside the note, and the diff screen its cards open. Palette follows the
+   sidebar and settingsPanel.css. */
+
+.ai-panel {
+  /* A part of the page, not a sheet over it: the note it talks about stays whole. */
+  width: 390px;
+  max-width: 45%;
+  flex-shrink: 0;
+  background: #1d1a15;
+  border-left: 0.5px solid #35322c;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  color: #d6d2ca;
+  font-size: 13px;
+  outline: none;
+}
+.ai-panel[hidden] { display: none; }
+/* No room for both: over the note, as wide as it needs. */
+@media (max-width: 900px) {
+  .ai-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    height: var(--app-height, 100vh);
+    max-width: 92%;
+    z-index: 1900;
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.35);
+  }
+}
+/* What the app says in passing goes beside the window, not over the field at its foot. */
+body:has(.ai-panel:not([hidden])) .toast-host { right: calc(min(390px, 45%) + 16px); }
+@media (max-width: 900px) {
+  body:has(.ai-panel:not([hidden])) .toast-host { right: min(min(390px, 92%) + 16px, 100% - 236px); }
+}
+
+.ai-header {
+  padding: 8px 8px 8px 14px;
+  border-bottom: 0.5px solid #2f2c27;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ai-title { color: #ddd8cf; font-weight: 600; margin-right: auto; }
+.ai-model {
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  color: #8d877c;
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 2px;
+  cursor: pointer;
+}
+.ai-model:hover { color: #d6d2ca; background: #2a2721; }
+
+.ai-icon-btn {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  color: #777;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 0;
+}
+.ai-icon-btn:hover { color: #ddd; background: #2f2c27; }
+/* A quiet word to click: New chat, Copy, Save as note. */
+.ai-text-btn {
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  color: #8d877c;
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+.ai-text-btn:hover { color: #d6d2ca; background: #2a2721; }
+
+/* ── The conversation ── */
+.ai-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 14px; }
+.ai-empty { color: #8d877c; line-height: 1.5; }
+.ai-empty p { margin: 0 0 14px; }
+.ai-example {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0.5px solid #35322c;
+  border-radius: 7px;
+  color: #b9b4aa;
+  font: inherit;
+  padding: 9px 11px;
+  margin-bottom: 7px;
+  cursor: pointer;
+}
+.ai-example:hover { background: #26231d; color: #ddd8cf; }
+
+.ai-turn { margin-bottom: 22px; }
+.ai-turn:last-child { margin-bottom: 4px; }
+.ai-question {
+  background: #2a2721;
+  border-radius: 9px;
+  padding: 8px 11px;
+  margin: 0 0 10px 28px;
+  color: #ddd8cf;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ai-question-about {
+  color: #8d877c;
+  font-size: 12px;
+  border-left: 2px solid #4a463e;
+  padding-left: 7px;
+  margin-bottom: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ai-activity,
+.ai-activity-all summary { color: #7d776c; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.ai-activity-all summary { cursor: pointer; width: fit-content; }
+.ai-activity-all summary:hover { color: #b9b4aa; }
+.ai-activity-all .ai-activity { padding-left: 12px; }
+.ai-doing { color: #7d776c; font-size: 12px; line-height: 1.6; animation: ai-wait 1.6s ease-in-out infinite; }
+@keyframes ai-wait { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .ai-doing { animation: none; } }
+
+.ai-answer { line-height: 1.55; margin-top: 8px; overflow-wrap: anywhere; user-select: text; }
+.ai-answer p { margin: 0 0 8px; white-space: pre-wrap; }
+.ai-answer p:last-child { margin-bottom: 0; }
+.ai-answer .ai-head { font-weight: 600; color: #ddd8cf; }
+.ai-item { display: flex; gap: 8px; margin-bottom: 4px; }
+.ai-item-mark { color: #7d776c; flex-shrink: 0; min-width: 9px; }
+.ai-code { font-family: monospace; font-size: 12px; background: #2a2721; border-radius: 4px; padding: 1px 4px; }
+.ai-pre {
+  font-family: monospace;
+  font-size: 12px;
+  background: #171410;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+.ai-link { color: #d8a04a; cursor: pointer; border-radius: 3px; }
+.ai-link:hover { text-decoration: underline; }
+.ai-caret { color: var(--green); }
+.ai-turn-foot { display: flex; gap: 2px; margin: 6px 0 0 -6px; }
+
+.ai-error { color: #e07a7a; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; margin-top: 6px; }
+/* Why the rewrite button is off: the answer came back unfinished. */
+.ai-note { color: #c9a227; font-size: 12px; line-height: 1.4; padding: 6px 11px 0; }
+
+.ai-btn {
+  background: #2f2c27;
+  border: 0.5px solid #3f3c37;
+  color: #ccc;
+  border-radius: var(--radius);
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ai-btn:hover:not(:disabled) { background: #383530; }
+.ai-btn:disabled { opacity: 0.4; cursor: default; }
+.ai-btn--primary { background: var(--green-dim); border-color: var(--green); color: var(--green-text); }
+.ai-btn--primary:hover:not(:disabled) { background: #38805a; }
+.ai-btn--quiet { background: none; border-color: transparent; color: #8d877c; }
+.ai-btn--cancel { color: #888; }
+.ai-btn--small { margin-top: 6px; padding: 3px 8px; font-size: 11px; display: block; }
+.ai-apply-all { margin: 2px 0 6px; }
+
+/* ── A card: one change, as the person will meet it ── */
+.ai-card {
+  background: #23201b;
+  border: 0.5px solid #3a362f;
+  border-radius: 9px;
+  margin: 8px 0;
+  overflow: hidden;
+}
+.ai-card.is-old { opacity: 0.5; }
+.ai-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 9px 11px 0;
+  min-width: 0;
+}
+.ai-card-head b { color: #e6e1d8; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 40px; }
+.ai-card-icon { color: #a39c8f; display: inline-flex; align-self: center; flex-shrink: 0; }
+.ai-card-title { color: #8d877c; flex-shrink: 0; }
+.ai-card-where { color: #6f6a60; font-size: 12px; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 3; }
+.ai-card-body { padding: 8px 11px 0; display: flex; flex-direction: column; gap: 7px; }
+.ai-card-line { color: #8d877c; font-size: 12px; line-height: 1.45; }
+.ai-card .ai-error { padding: 0 11px; }
+.ai-card-text {
+  margin: 0;
+  color: #c9c4ba;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.ai-card-text--whole { padding: 8px 11px 0; max-height: calc(var(--app-height, 100vh) * 0.46); overflow-y: auto; }
+.ai-more { font-size: 12px; }
+.ai-card-foot { display: flex; align-items: center; gap: 6px; padding: 10px 11px; flex-wrap: wrap; }
+.ai-card-said { color: #8d877c; font-size: 12px; margin-right: auto; }
+.ai-card-said.is-done { color: #6fbf8b; }
+
+.ai-pills, .ai-fields > div { display: flex; flex-wrap: wrap; gap: 5px; align-items: baseline; }
+.ai-fields > div + div { margin-top: 6px; }
+.ai-fields b { color: #b9b4aa; font-weight: 500; font-size: 12px; }
+.ai-pill {
+  background: #2f2b24;
+  border-radius: 5px;
+  color: #b9b4aa;
+  font-size: 11.5px;
+  padding: 2px 7px;
+  overflow-wrap: anywhere;
+}
+.ai-pill.is-new, .ai-card-line.is-new { color: #7cc596; }
+.ai-pill.is-old, .ai-card-line.is-old { color: #e08b8b; }
+/* A board's columns, side by side as on the board. */
+.ai-columns { display: flex; flex-wrap: wrap; gap: 5px; }
+.ai-column {
+  flex: 1 1 70px;
+  min-width: 0;
+  background: #1b1813;
+  border-radius: 5px;
+  border-top: 2px solid #5a5347;
+  color: #c9c4ba;
+  font-size: 11.5px;
+  padding: 6px 7px 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* An automation, block under block; the edge has the colour the canvas gives its kind. */
+.ai-step { background: #1b1813; border-radius: 5px; border-left: 3px solid #5a5347; padding: 6px 9px; font-size: 12.5px; line-height: 1.4; }
+.ai-step b { color: #ddd8cf; font-weight: 600; }
+.ai-step span { color: #a39c8f; margin-left: 7px; overflow-wrap: anywhere; }
+.ai-step--source { border-left-color: #b4574f; }
+.ai-step--filter { border-left-color: #4f83bd; }
+.ai-step--action { border-left-color: var(--green); }
+.ai-step.is-new b { color: #7cc596; }
+.ai-step.is-old { background: none; margin-top: 4px; }
+.ai-step.is-old b, .ai-step.is-old span { color: #e08b8b; }
+.ai-step-way { color: #6f6a60; font-size: 11.5px; line-height: 1.5; padding-left: 9px; }
+.ai-names { color: #a39c8f; font-size: 12.5px; line-height: 1.55; }
+.ai-names > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-names-more { color: #6f6a60; }
+.ai-diff {
+  font-family: monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #7d776c;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ai-diff .is-old { color: #e08b8b; background: rgba(224, 122, 122, 0.08); }
+.ai-diff .is-new { color: #7cc596; background: rgba(74, 169, 108, 0.1); }
+
+/* ── The foot: what the question is about, and the question ── */
+.ai-foot { border-top: 0.5px solid #2f2c27; padding: 9px 12px 8px; }
+.ai-context { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+.ai-context-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  background: #26231d;
+  border-radius: 5px;
+  color: #8d877c;
+  font-size: 11.5px;
+  padding: 2px 3px 2px 7px;
+}
+.ai-context-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-context-chip button { background: none; border: none; color: #6f6a60; cursor: pointer; padding: 0 4px; font-size: 13px; line-height: 1; }
+.ai-context-chip button:hover { color: #ddd; }
+.ai-points { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+.ai-chip {
+  background: none;
+  border: 0.5px solid #3f3b34;
+  border-radius: var(--radius);
+  color: #a39c8f;
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+.ai-chip:hover { color: #ddd8cf; border-color: #5a5752; }
+.ai-chip.is-on { color: #e0a04a; border-color: #a46500; background: rgba(164, 101, 0, 0.14); }
+.ai-input-row { display: flex; align-items: flex-end; gap: 6px; background: #15120e; border: 0.5px solid #3a362f; border-radius: 9px; padding: 4px; }
+.ai-input-row:focus-within { border-color: #a46500; }
+.ai-input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: none;
+  outline: none;
+  resize: none;
+  color: #ddd8cf;
+  font: inherit;
+  line-height: 1.45;
+  padding: 5px 7px;
+}
+.ai-input::placeholder { color: #6f6a60; }
+.ai-send {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  background: #2f2c27;
+  border: none;
+  border-radius: 7px;
+  color: #ccc;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ai-send--on { background: var(--green-dim); color: var(--green-text); font-size: 16px; }
+.ai-send:disabled { background: #26231d; color: #6f6a60; cursor: default; }
+.ai-foot-hint { color: #5f5a51; font-size: 11px; margin-top: 6px; }
+
+/* ── Diff screen ── */
+.ai-diff-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2100;
+  backdrop-filter: blur(2px);
+}
+
+.ai-diff-panel {
+  background: #23201b;
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  width: 720px;
+  max-width: 90%;
+  max-height: 80%;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.ai-diff-header {
+  padding: 12px 16px;
+  border-bottom: 0.5px solid #383530;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #ccc;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-diff-body { flex: 1; overflow: auto; padding: 10px 16px; font-size: 12.5px; }
+.ai-diff-body:focus { outline: none; } /* it takes the keys on open (AiDiffView) */
+.ai-diff-body pre { margin: 0; white-space: pre-wrap; word-break: break-word; line-height: 1.45; }
+.ai-diff-same { color: #777; }
+
+.ai-diff-hunk {
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  margin: 6px 0;
+  padding: 6px 8px;
+  background: #1e1b16;
+}
+.ai-diff-hunk--on { border-color: var(--green-dim, #2f6b47); }
+.ai-diff-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #888;
+  font-size: 11px;
+  margin-bottom: 4px;
+  cursor: pointer;
+}
+.ai-diff-old { color: #e07a7a; }
+.ai-diff-new { color: var(--green, #4aa96c); }
+
+.ai-diff-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-top: 0.5px solid #383530;
+}
+.ai-diff-count { flex: 1; color: #777; font-size: 12px; }

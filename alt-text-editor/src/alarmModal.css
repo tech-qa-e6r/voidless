@@ -1,0 +1,180 @@
+.alarm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2100;
+  backdrop-filter: blur(2px);
+}
+
+.alarm-modal {
+  background: #23201b;
+  width: 400px;
+  max-width: calc(var(--app-width, 100vw) * 0.92);
+  border-radius: var(--radius);
+  border: 0.5px solid #383530;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  color: #d4d4d4;
+}
+/* Focused by a click on its blank part (tabIndex): no ring round the window for that. */
+.alarm-modal:focus { outline: none; }
+
+.alarm-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 0.5px solid #2f2c27;
+}
+.alarm-modal-title { font-size: 13px; font-weight: 600; }
+.alarm-modal-close {
+  background: none; border: none; color: #777; cursor: pointer;
+  font-size: 13px; padding: 2px 4px; border-radius: var(--radius);
+}
+.alarm-modal-close:hover { background: #2f2c27; color: #ddd; }
+
+.alarm-modal-body { padding: 14px; display: flex; flex-direction: column; gap: 16px; }
+.alarm-field { display: flex; flex-direction: column; gap: 7px; }
+.alarm-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #777; }
+.alarm-row { display: flex; gap: 8px; }
+.alarm-row--quick { gap: 6px; }
+
+.alarm-input {
+  flex: 1;
+  background: #2a2722;
+  border: 0.5px solid #3f3c37;
+  border-radius: var(--radius);
+  color: #d4d4d4;
+  padding: 6px 8px;
+  font-size: 13px;
+  font-family: inherit;
+  color-scheme: dark; /* native date/time pickers follow the app's theme */
+}
+.alarm-input:focus { outline: none; border-color: #a46500; }
+.alarm-time,
+.alarm-date {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: #2a2722;
+  border: 0.5px solid #3f3c37;
+  border-radius: var(--radius);
+  padding: 6px 8px;
+}
+.alarm-date { flex: 1; }
+.alarm-time:focus-within,
+.alarm-date:focus-within { border-color: #a46500; }
+.alarm-time-part,
+.alarm-date-part {
+  width: 2.2ch;
+  border: none;
+  background: transparent;
+  color: #d4d4d4;
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+  outline: none;
+  padding: 0;
+}
+.alarm-date-part--year { width: 4.4ch; }
+.alarm-time-colon,
+.alarm-date-sep { color: #777; }
+/* Picker button + popup (date calendar, time list) — ours on both OSes */
+.alarm-pop-anchor { position: relative; }
+.alarm-pop-btn {
+  margin-left: auto;
+  background: none; border: none; cursor: pointer;
+  font-size: 12px; line-height: 1; padding: 0 0 0 6px;
+  opacity: 0.55; filter: grayscale(1);
+}
+.alarm-pop-btn:hover, .alarm-pop-btn--on { opacity: 1; filter: none; }
+.alarm-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  background: #23201b;
+  border: 0.5px solid #3f3c37;
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  padding: 8px;
+}
+.alarm-time .alarm-pop { left: auto; right: 0; padding: 4px; }
+
+.alarm-cal { width: 224px; }
+.alarm-cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.alarm-cal-title { font-size: 12px; color: #d4d4d4; }
+.alarm-cal-nav {
+  background: none; border: none; color: #999; cursor: pointer;
+  font-size: 15px; line-height: 1; padding: 2px 8px; border-radius: var(--radius);
+}
+.alarm-cal-nav:hover { background: #2f2c27; color: #e6e6e6; }
+.alarm-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.alarm-cal-wd { font-size: 10px; color: #777; text-align: center; padding: 2px 0; }
+.alarm-cal-day {
+  background: none; border: 0.5px solid transparent; border-radius: var(--radius);
+  color: #bbb; font-size: 12px; padding: 5px 0; cursor: pointer;
+}
+.alarm-cal-day:hover { background: #33302b; color: #e6e6e6; }
+.alarm-cal-day--today { border-color: #3f3c37; }
+.alarm-cal-day--on, .alarm-cal-day--on:hover { background: #3a2a08; border-color: #a46500; color: #f0b23e; }
+
+.alarm-time-list { position: relative; display: flex; flex-direction: column; max-height: 220px; overflow-y: auto; width: 72px; }
+.alarm-time-list::-webkit-scrollbar { width: 6px; }
+.alarm-time-list::-webkit-scrollbar-thumb { background: #3f3c37; border-radius: 3px; }
+.alarm-time-list::-webkit-scrollbar-track { background: transparent; }
+.alarm-time-opt {
+  background: none; border: none; border-radius: var(--radius);
+  color: #bbb; font-size: 12px; padding: 4px 0; cursor: pointer; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.alarm-time-opt:hover { background: #33302b; color: #e6e6e6; }
+.alarm-time-opt--on { background: #3a2a08; color: #f0b23e; }
+
+.alarm-input--dur { max-width: 68px; flex: 0 0 auto; }
+.alarm-unit { align-self: center; font-size: 11px; color: #777; }
+
+.alarm-quick, .alarm-mode, .alarm-day, .alarm-btn {
+  background: #2a2722;
+  border: 0.5px solid #3f3c37;
+  border-radius: var(--radius);
+  color: #bbb;
+  padding: 5px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.alarm-quick:hover, .alarm-mode:hover, .alarm-day:hover, .alarm-btn:hover { background: #33302b; color: #e6e6e6; }
+
+.alarm-modes { display: flex; gap: 6px; }
+.alarm-mode { flex: 1; }
+.alarm-mode--on, .alarm-day--on {
+  background: #3a2a08;
+  border-color: #a46500;
+  color: #f0b23e;
+}
+
+.alarm-days { display: flex; gap: 4px; }
+.alarm-day { flex: 1; padding: 5px 0; text-align: center; }
+
+.alarm-hint { font-size: 11px; color: #777; line-height: 1.4; }
+.alarm-hint--warn { color: #d98c8c; }
+
+.alarm-modal-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 0.5px solid #2f2c27;
+}
+.alarm-foot-spacer { flex: 1; }
+.alarm-btn--primary { background: #a46500; border-color: #a46500; color: #fff; }
+.alarm-btn--primary:hover { background: #bd7500; color: #fff; }
+.alarm-btn--danger { color: #d98c8c; }
+.alarm-btn--danger:hover { background: #3a2020; color: #ffb0b0; }
+
+/* Focus window (FocusModal): the session length between − and +. */
+.focus-minutes { min-width: 64px; text-align: center; cursor: default; }

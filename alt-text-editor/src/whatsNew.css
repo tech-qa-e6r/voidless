@@ -1,0 +1,163 @@
+/* The What's new screen. Palette follows aiPanel.css / settingsPanel.css; the layout follows
+   voidless.app/guide, so the two read the same. */
+
+.wn-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: var(--app-width, 100vw);
+  height: var(--app-height, 100vh);
+  background: #191611;
+  display: flex;
+  flex-direction: column;
+  z-index: 2500; /* above every panel: it is the first thing on a fresh install */
+}
+
+/* The whole window scrolls, as a page on the web does: the scrollbar runs down the
+   window's edge. Scrolling a narrow column put it in the middle, beside the text. */
+.wn-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+/* It takes the keys on open (WhatsNewModal); no ring round the whole screen for that. */
+.wn-scroll:focus { outline: none; }
+
+/* Windows draws a classic wide scrollbar where macOS overlays an invisible one;
+   match the editor's (App.css, .cm-scroller) so the screen looks the same on both. */
+.wn-scroll::-webkit-scrollbar { width: 8px; }
+.wn-scroll::-webkit-scrollbar-track { background: #191611; }
+.wn-scroll::-webkit-scrollbar-thumb { background: #383530; border-radius: 4px; border: 2px solid #191611; }
+.wn-scroll::-webkit-scrollbar-thumb:hover { background: #5a5752; }
+
+/* The column everything keeps to — the footer's buttons too (.wn-actions). */
+.wn-body {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 56px 28px 48px;
+  color: #b8b8b8;
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.wn-h1 {
+  color: #e8e8e8;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 14px;
+}
+
+.wn-h2 {
+  color: #888;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 28px 0 12px;
+}
+
+.wn-p { margin: 0 0 12px; max-width: 760px; }
+
+/* One entry, one piece: number and title, the text, every line of its pictures — all
+   from the same edge, the same gap between them, whatever the entry holds. */
+.wn-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 48px;
+}
+
+.wn-entry-title {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+  font-size: 17px;
+  font-weight: 600;
+  color: #e0a44d;
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.wn-num {
+  font-size: 12px;
+  font-weight: 500;
+  color: #5a5650;
+  font-variant-numeric: tabular-nums;
+}
+
+.wn-entry-text { margin: 0; max-width: 760px; }
+
+/* The guide's screenshots: 2x captures at half their pixels, several on one line side
+   by side. The window under the intro is a line of its own, at the same edge. */
+.wn-shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+.wn-body > .wn-shots { margin-top: 24px; }
+.wn-shots img {
+  display: block;
+  height: auto;
+  border: 1px solid #2f2b25;
+  border-radius: 10px;
+  background: #1b1916;
+}
+
+.wn-body strong { color: #ddd; font-weight: 600; }
+.wn-body em { color: #b8b8b8; font-style: italic; }
+
+.wn-body code {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  font-size: 12.5px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius);
+  padding: 1px 5px;
+  color: #c9a26a;
+}
+
+.wn-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: #00ccff;
+  cursor: pointer;
+}
+
+/* The bar under the page: the whole width, its buttons in the text's column. */
+.wn-footer {
+  flex-shrink: 0;
+  border-top: 0.5px solid #2b2823;
+  background: #191611;
+}
+
+.wn-actions {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 14px 28px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+/* The line that says which build is waiting; pushes the buttons to the right. */
+.wn-note { margin-right: auto; color: #8a8a8a; font-size: 12px; }
+
+.wn-btn {
+  background: #a46500;
+  border: none;
+  border-radius: var(--radius);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 9px 20px;
+  cursor: pointer;
+}
+.wn-btn:hover { background: #b87200; }
+.wn-btn:disabled { opacity: 0.6; cursor: default; }
+/* Secondary next to "Install now" — same size, no fill. */
+.wn-btn--flat { background: none; color: #bbb; font-weight: 500; }
+.wn-btn--flat:hover { background: #2b2823; color: #e6e6e6; }

@@ -1,0 +1,63 @@
+[package]
+name = "voidless"
+version = "0.1.0"
+description = "Voidless — markdown editor"
+authors = ["Dmitrii M. <248286180+tech-qa-e6r@users.noreply.github.com>"]
+license = "SUL-1.0"
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "voidless_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+# Capitalized binary name so the dev process (and dock tooltip in `tauri dev`)
+# shows "Voidless" rather than the lowercase package name.
+[[bin]]
+name = "Voidless"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# `devtools` enables the web inspector in release builds too — so end users can open
+# the console (Cmd/Ctrl+Alt+I) and grab errors for a bug report.
+tauri = { version = "2", features = ["devtools"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-fs = { version = "2.5.1", features = ["watch"] }
+tauri-plugin-dialog = "2.7.1"
+tauri-plugin-http = "2"
+tiny_http = "0.12"
+percent-encoding = "2"
+getrandom = "0.3" # OAuth state (oauth.rs)
+sha2 = "0.10" # a .node file's graph fingerprint, as nodeTrust.ts computes it (trust.rs)
+
+# `trash` (recycle bin) and the auto-updater have no iOS/Android backend — desktop only.
+[target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
+trash = "3"
+# No "zip": Windows updates are the raw signed .exe/.msi (createUpdaterArtifacts), so the
+# zip crate — and its parser advisories — stays out; macOS unpacks .app.tar.gz without it.
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls"] }
+tauri-plugin-process = "2" # restart after update (relaunch())
+# The updater's version check (update_guard.rs): its Version type and the signature's base64.
+semver = "1"
+base64 = "0.22"
+# The trust dialog (trust.rs) straight from rfd, the crate tauri-plugin-dialog shows its
+# dialogs with (same version and features, so nothing new is built): the plugin turns
+# Esc / the close button into the second button's label, which there is "Turn on".
+rfd = { version = "0.16", default-features = false, features = ["common-controls-v6"] }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.38"
+windows-core = "0.61"
+# Focus mode mutes the speakers (IAudioEndpointVolume). The same 0.61 the webview
+# already pulls in — only these modules are new.
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints"] }
+

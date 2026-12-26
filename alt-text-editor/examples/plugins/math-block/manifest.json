@@ -1,0 +1,6 @@
+{
+  "id": "math-block-plugin",
+  "name": "Math Block Renderer",
+  "version": "1.0.0",
+  "main": "main.js"
+}

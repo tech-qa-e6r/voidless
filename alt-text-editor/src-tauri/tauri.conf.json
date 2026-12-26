@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Voidless",
+  "version": "26.6.21+2",
+  "identifier": "com.voidless.app",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Voidless",
+        "width": 1200,
+        "height": 800,
+        "theme": "Dark",
+        "titleBarStyle": "Transparent",
+        "backgroundColor": "#211e19",
+        "visible": false,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost blob: data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-eval'; connect-src 'self' ipc: http://ipc.localhost https://oauth2.googleapis.com/token https://www.googleapis.com/oauth2/v2/userinfo https://www.googleapis.com/calendar/v3/; frame-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "copyright": "© 2026 Dmitrii M.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlCMEQ5RkU4MUMwMkE5OEIKUldTTHFRSWM2SjhObTlYdFZGYXBNMVUyVTlWRlNubWdLL1lveWNpZ1M4MktxWXlvZCtsZ3NKOUQK",
+      "endpoints": [
+        "https://github.com/tech-qa-e6r/voidless/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}

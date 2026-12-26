@@ -1,0 +1,13 @@
+allowBuilds:
+  esbuild: false
+  # Its postinstall only prints a version-scheme warning.
+  protobufjs: false
+# Never let pnpm run an install by itself before a script: installs happen only on purpose.
+verifyDepsBeforeRun: false
+# Resolve only versions published at least 7 days ago (in minutes): a hijacked release
+# is usually caught and pulled within days.
+minimumReleaseAge: 10080
+# Mermaid inside Excalidraw's paste-to-diagram: 11.16.0 fixes the gantt DoS and the
+# classDef/fontFamily style injection (Dependabot). Drop when mermaid-to-excalidraw requires it.
+overrides:
+  "@excalidraw/mermaid-to-excalidraw>mermaid": "11.16.0"

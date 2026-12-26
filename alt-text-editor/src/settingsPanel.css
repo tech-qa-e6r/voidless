@@ -1,0 +1,343 @@
+.settings-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  backdrop-filter: blur(2px);
+}
+
+.settings-panel {
+  background: #23201b;
+  /* Nearly the whole window: at 720×520 a table of shortcuts with Russian
+     descriptions ran off the side and the long Editor tab was all scrolling. */
+  width: calc(var(--app-width, 100vw) - 64px);
+  max-width: 1240px;
+  height: calc(var(--app-height, 100vh) - 64px);
+  border-radius: var(--radius);
+  border: 0.5px solid #383530;
+  display: flex;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+/* Left nav */
+.settings-nav {
+  width: 180px;
+  flex-shrink: 0;
+  background: #1d1a15;
+  border-right: 0.5px solid #2f2c27;
+  padding: 16px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-nav-title {
+  font-size: 11px;
+  color: #666;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 0 10px 12px;
+  font-weight: 600;
+}
+
+.settings-nav-item {
+  background: none;
+  border: none;
+  color: #aaa;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  cursor: pointer;
+}
+.settings-nav-item:hover { background: rgba(255, 255, 255, 0.04); color: #ddd; }
+.settings-nav-item.active {
+  background: rgba(164, 101, 0, 0.15);
+  color: #d8902a;
+}
+
+/* Right content */
+.settings-content {
+  flex: 1;
+  padding: 20px 24px;
+  overflow-y: auto;
+  position: relative;
+}
+
+/* On a wide panel a row's name and its control would sit a screen apart: the
+   sections keep a readable width, centred in the space the nav leaves. */
+.settings-content > .settings-section {
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.settings-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  background: none;
+  border: none;
+  color: #666;
+  font-size: 16px;
+  cursor: pointer;
+  line-height: 1;
+}
+.settings-close:hover { color: #999; }
+
+.settings-section-title {
+  font-size: 15px;
+  color: #eee;
+  margin: 0 0 18px;
+  font-weight: 600;
+}
+
+/* Divider heading inside a section — the Editor tab covers several unrelated
+   areas (look, reminders, templates) and reads as one long list without it. */
+.settings-subtitle {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #777;
+  margin: 22px 0 2px;
+  padding-top: 14px;
+  border-top: 0.5px solid #2f2c27;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 0.5px solid #2f2c27;
+}
+.settings-row--block {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.settings-row-name { font-size: 13px; color: #ddd; }
+.settings-row-desc { font-size: 11.5px; color: #777; margin-top: 3px; }
+
+.settings-row-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.settings-row-control input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 140px;
+  height: 14px; /* hit area; visual line is the thin track below */
+  background: transparent;
+  cursor: pointer;
+}
+.settings-row-control input[type="range"]:focus { outline: none; }
+
+/* Track — thin dark line */
+.settings-row-control input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  background: #383530;
+  border-radius: 2px;
+}
+.settings-row-control input[type="range"]::-moz-range-track {
+  height: 3px;
+  background: #383530;
+  border-radius: 2px;
+}
+
+/* Thumb — orange circle */
+.settings-row-control input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -5px; /* center on 3px track: (13-3)/2 = 5 */
+  border-radius: 50%;
+  background: #a46500;
+  border: none;
+  transition: transform 0.1s ease, background 0.1s ease;
+}
+.settings-row-control input[type="range"]::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border: none;
+  border-radius: 50%;
+  background: #a46500;
+  transition: transform 0.1s ease, background 0.1s ease;
+}
+
+/* Feedback while hovering / dragging the handle */
+.settings-row-control input[type="range"]:hover::-webkit-slider-thumb,
+.settings-row-control input[type="range"]:active::-webkit-slider-thumb {
+  background: #c47a00;
+  transform: scale(1.25);
+}
+.settings-row-control input[type="range"]:hover::-moz-range-thumb,
+.settings-row-control input[type="range"]:active::-moz-range-thumb {
+  background: #c47a00;
+  transform: scale(1.25);
+}
+
+.settings-num {
+  width: 48px;
+  background: #191611;
+  border: 0.5px solid #383530;
+  border-radius: var(--radius);
+  color: #ddd;
+  padding: 4px 6px;
+  font-size: 12.5px;
+  text-align: center;
+  font-family: ui-monospace, monospace;
+}
+.settings-num:focus { border-color: #a46500; }
+.settings-num--readonly {
+  display: inline-block;
+  border-color: transparent;
+  background: transparent;
+}
+
+.settings-unit { font-size: 11px; color: #777; }
+
+.settings-reset,
+.settings-action {
+  background: transparent;
+  border: 1px solid #a46500;
+  color: #a46500;
+  border-radius: var(--radius);
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.settings-reset:hover,
+.settings-action:hover { background: rgba(164, 101, 0, 0.12); }
+.settings-action { align-self: flex-start; margin-top: 8px; }
+/* Filled state for a button that reports something is currently switched on. */
+.settings-reset--on { background: #a46500; border-color: #a46500; color: #fff; }
+.settings-reset--on:hover { background: #bd7500; }
+/* A step that can't be taken back by itself (running a plugin's code). */
+.settings-reset--danger { border-color: #c4553f; color: #e07a62; }
+.settings-reset--danger:hover { background: rgba(196, 85, 63, 0.14); }
+.settings-reset:disabled { opacity: 0.5; cursor: default; }
+.settings-row-desc.settings-warn { color: #d9925b; }
+
+.settings-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.settings-switch input { accent-color: #a46500; cursor: pointer; }
+.settings-switch span { font-size: 12px; color: #aaa; min-width: 28px; }
+
+/* Plugins */
+.settings-empty {
+  font-size: 12.5px;
+  color: #777;
+  line-height: 1.6;
+}
+.settings-empty code {
+  background: #191611;
+  padding: 1px 5px;
+  border-radius: var(--radius);
+  font-family: ui-monospace, monospace;
+  color: #d8902a;
+}
+
+.settings-folder-map { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+
+.settings-template-vars { margin-top: 8px; }
+.settings-template-vars-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+.settings-template-vars-table td { padding: 3px 8px 3px 0; vertical-align: top; color: #bbb; }
+.settings-template-vars-table td:first-child { white-space: nowrap; padding-right: 16px; }
+/* Shortcuts: the description wraps (it's the long column), the keys never do, and
+   the key columns are one width in every group so they line up down the page. */
+.settings-shortcuts-table { table-layout: fixed; }
+.settings-shortcuts-table td:first-child { white-space: normal; padding-right: 24px; }
+.settings-shortcuts-table th:nth-child(2) { width: 170px; }
+.settings-shortcuts-table th:nth-child(3) { width: 250px; }
+/* Keys as caps; alternatives wrap between chords, never inside one. */
+.settings-keys { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
+.settings-chord { display: inline-flex; gap: 3px; white-space: nowrap; }
+.settings-keys kbd {
+  min-width: 20px;
+  padding: 1px 5px;
+  background: #2f2c27;
+  border: 1px solid #3f3c37;
+  border-bottom-width: 2px;
+  border-radius: var(--radius);
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 16px;
+  color: #d4a056;
+  text-align: center;
+}
+.settings-keys-or { color: #666; font-size: 11px; }
+.settings-template-vars-table code { background: #2f2c27; border: 1px solid #3f3c37; border-radius: var(--radius); padding: 1px 5px; font-size: 11px; color: #d4a056; }
+.settings-template-vars-hint { margin-top: 8px; font-size: 11px; color: #777; line-height: 1.5; }
+
+/* Shortcut recorder — sits in the key columns of the shortcuts table. */
+.settings-recorder { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.settings-recorder-btn {
+  min-width: 128px;
+  background: #2f2c27;
+  border: 1px solid #3f3c37;
+  border-radius: var(--radius);
+  color: #d4a056;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: pointer;
+  outline: none;
+}
+.settings-recorder-btn:hover { border-color: #a46500; }
+.settings-recorder-btn.recording {
+  border-color: #a46500;
+  color: #a46500;
+  background: rgba(164, 101, 0, 0.12);
+}
+.settings-recorder-reset {
+  background: none;
+  border: none;
+  color: #777;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 0;
+}
+.settings-recorder-reset:hover { color: #bbb; }
+.settings-recorder-hint { flex-basis: 100%; font-size: 11px; color: #777; }
+.settings-template-vars-hint code { background: #2f2c27; border: 1px solid #3f3c37; border-radius: var(--radius); padding: 1px 5px; color: #d4a056; }
+.settings-folder-map-row { display: flex; align-items: center; gap: 6px; }
+.settings-folder-map-arrow { color: #555; flex-shrink: 0; font-size: 13px; }
+/* Every dropdown here is dressed like the kanban's Group by: an unstyled <select>
+   is the system's light pill, out of place on the dark panel. */
+.settings-select,
+.settings-folder-map-select {
+  background: #322f2a;
+  border: 1px solid #3f3c37;
+  border-radius: var(--radius);
+  color: #d4d4d4;
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+  padding: 3px 6px;
+  outline: none;
+  cursor: pointer;
+}
+.settings-select:focus,
+.settings-folder-map-select:focus { border-color: #a46500; }
+.settings-folder-map-select { flex: 1; }
+.settings-folder-map-del {
+  background: none;
+  border: none;
+  color: #555;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 3px;
+  flex-shrink: 0;
+}
+.settings-folder-map-del:hover { color: #e06c6c; }
+.settings-btn-secondary { background: transparent; border: 1px solid #3f3c37; color: #aaa; border-radius: var(--radius); padding: 4px 10px; font-size: 12px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.settings-btn-secondary:hover { border-color: #e0a44d; color: #e0a44d; }

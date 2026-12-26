@@ -1,0 +1,6 @@
+{
+  "id": "timestamp-plugin",
+  "name": "Timestamp Plugin",
+  "version": "1.0.0",
+  "main": "main.js"
+}

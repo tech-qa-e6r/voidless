@@ -1,0 +1,36 @@
+.DS_Store
+test-vault/
+
+# Secrets — never commit credentials (copy alt-text-editor/.env.example to .env)
+.env
+.env.*
+!.env.example
+client_ID.json
+client_secret*.json
+*.secret
+# Keys and certificates (updater signing key, code-signing certs)
+*.key
+*.pem
+*.p12
+*.pfx
+*.p8
+
+# Dependencies & build artifacts
+node_modules/
+dist/
+*.log
+
+# Excalidraw fonts copied from node_modules by scripts/copy-excalidraw-assets.mjs
+alt-text-editor/public/excalidraw/
+
+# Local QA stand (any level)
+zz-*
+
+# Local Claude Code files (settings, launch configs, worktrees; any level)
+.claude/
+# Personal Claude Code instructions (workflow, local paths) — never committed
+CLAUDE.local.md
+
+# Editor folders at the root only: alt-text-editor/.vscode/extensions.json stays tracked
+/.vscode/
+/.idea/

@@ -1,0 +1,52 @@
+/* Third-party licenses window (Settings → About), above the Settings window (2000). */
+.tpl-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2100;
+  backdrop-filter: blur(2px);
+}
+.tpl-modal {
+  background: #23201b;
+  width: 760px;
+  max-width: calc(var(--app-width, 100vw) * 0.92);
+  height: calc(var(--app-height, 100vh) * 0.86);
+  border-radius: var(--radius);
+  border: 0.5px solid #383530;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.tpl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 0.5px solid #2f2c27;
+  flex: none;
+}
+.tpl-title { font-size: 13px; font-weight: 600; }
+.tpl-close {
+  background: none; border: none; color: #777; cursor: pointer;
+  font-size: 13px; padding: 2px 4px; border-radius: var(--radius);
+}
+.tpl-close:hover { background: #2f2c27; color: #ddd; }
+.tpl-body {
+  flex: 1;
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #aaa;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.tpl-body::-webkit-scrollbar { width: 6px; }
+.tpl-body::-webkit-scrollbar-thumb { background: #3f3c37; border-radius: 3px; }
+.tpl-body::-webkit-scrollbar-track { background: transparent; }
