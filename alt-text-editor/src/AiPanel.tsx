@@ -23,7 +23,7 @@ import { AiProposalCard, AiTextCard, needsReview, type CardStatus } from "./AiPr
 import { parseBase } from "./base/parseBase";
 import { foldPath } from "./vaultPath";
 import type { FileTemplate } from "./fileTemplates";
-import { IconDatabase, IconFile, IconNodes } from "./icons";
+import { IconFile, IconKanban, IconNodes } from "./icons";
 import { pathAfterMove, type PathMove } from "./linkRewrite";
 import { t, tp } from "./i18n";
 import "./aiPanel.css";
@@ -557,7 +557,7 @@ export function AiPanel(props: Props) {
           <div className="ai-empty">
             <p>{t("Ask about your notes, or say what to make — it comes as a card, and nothing changes until you press Apply.")}</p>
             {example(<IconFile />, t("What did I plan for this week?"))}
-            {example(<IconDatabase />, t("Make a task board: to do, in progress, done"))}
+            {example(<IconKanban />, t("Make a task board: to do, in progress, done"))}
             {example(<IconNodes />, t("When a note's status is done, move it to Archive"))}
             {example("⏰", t("Remind me tomorrow at 10:00 to call the bank"))}
           </div>

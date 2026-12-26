@@ -4,7 +4,7 @@ All changes: [GitHub Releases](https://github.com/tech-qa-e6r/voidless/releases)
 
 Support: [GitHub Issues](https://github.com/tech-qa-e6r/voidless/issues)
 
-**Bold** is a button or menu item as it reads on screen; `/table` is something to type, and → shows what you get. Keys are for Mac — on Windows use **Ctrl** for ⌘ and **Alt** for ⌥. Reopen this screen any time: `⌘P` → *What's inside right now*.
+**Bold** is a button or menu item as it reads on screen; `/table` is something to type, and → shows what you get. Keys are for Mac — on Windows use **Ctrl** for ⌘ and **Alt** for ⌥. Reopen this screen any time: `⌘P` → *What's inside right now*. The buttons at the foot of the sidebar are icons: hover one to see its name.
 
 ![[guide-00-window.webp|900]]
 
@@ -60,7 +60,7 @@ Support: [GitHub Issues](https://github.com/tech-qa-e6r/voidless/issues)
 ![[guide-13-ai-ask.webp|390]] ![[guide-13-ai-text.webp|390]]
 ![[guide-13-ai-diff.webp|720]]
 
-12. **Colour + icon in the sidebar** — Right-click a folder or a note → **Set color** and **Set icon** → a colour and an emoji by its name. They're stored in the vault itself and move with it to another computer.
+12. **Colour + icon in the sidebar** — Right-click a folder or a note → **Set color** and **Set icon** → a colour, and an emoji or an outline icon in a muted colour by its name. They're stored in the vault itself and move with it to another computer.
 
 ![[guide-02-color-icon.webp|298]]
 

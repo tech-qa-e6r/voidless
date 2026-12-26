@@ -105,7 +105,9 @@ import { TemplatePicker } from "./TemplatePicker";
 import { AnkiTrainer } from "./plugins/anki/AnkiTrainer";
 import { appendCard, folderOf } from "./plugins/anki/deckStore";
 import { translateForCard, DEFAULT_FRONT_LANG, DEFAULT_BACK_LANG, DEFAULT_CLAUDE_MODEL } from "./plugins/anki/translate";
-import { LucideFolderOpen, LucideFilePlus, LucideFolderPlus, LucideChevronsDownUp, LucideChevronsUpDown, LucideArrowDownAZ, LucideClock, LucideSettings, LucideSearch, IconFolderOpen, IconFile, IconFolder, IconDatabase, IconHabits, IconNodes, IconImage, IconPdf, IconChevronRight, LucidePanelLeft, LucideArrowLeft, LucideArrowRight } from "./icons";
+import { LucideFolderOpen, LucideFilePlus, LucideFolderPlus, LucideChevronsDownUp, LucideChevronsUpDown, LucideArrowDownAZ, LucideClock, LucideSettings, LucideSearch, IconFolderOpen, IconFile, IconFolder, IconKanban, IconHabits, IconNodes, IconImage, IconPdf, IconChevronRight, LucidePanelLeft, LucideArrowLeft, LucideArrowRight, Lucide, ItemIcon } from "./icons";
+import { IconPicker } from "./IconPicker";
+import { parseLineIcon } from "./itemIcon";
 import EditorPane, { EditorPaneHandle, type PaneStats } from "./EditorPane";
 import type { KeptHistory } from "./noteHistory";
 import { changedSlice, parseFmFields, sanitizeFileName, nameOnDisk, unlinkableName, relinkedPage, planTemplateInsert, ensureNoteExtension, setFmField, removeFmField, getFmFieldRaw, addMissingFields, resolveWikiLink, editBlockAt, uniquePath as uniquePathWith } from "./editorUtils";
@@ -465,8 +467,6 @@ function App() {
   const colorInputRef = useRef<HTMLInputElement>(null);
   const colorTargetRef = useRef<string | null>(null);
   const [iconInputTarget, setIconInputTarget] = React.useState<string | null>(null);
-  const [iconInputValue, setIconInputValue] = React.useState("");
-  const [iconInputPos, setIconInputPos] = React.useState<{ x: number; y: number } | null>(null);
 
   // ─── Drag ───
   const draggedItemRef = useRef<string | null>(null);
@@ -5407,13 +5407,16 @@ function App() {
     setShowNewInput(field);
   };
 
+  // 16px a level, as the guide lines (.file-children::before).
+  const rowIndent = (depth: number) => `${depth * 16 + 14}px`;
+
   // Row with the name field for a new item, at the depth it'll be created at.
   const renderNewInputRow = (depth: number) => {
     if (!showNewInput) return null;
     const { type } = showNewInput;
-    const icon = type === "folder" ? <IconFolder /> : type === "base" ? <IconDatabase /> : type === "habits" ? <IconHabits /> : type === "node" ? <IconNodes /> : <IconFile />;
+    const icon = type === "folder" ? <IconFolder /> : type === "base" ? <IconKanban /> : type === "habits" ? <IconHabits /> : type === "node" ? <IconNodes /> : <IconFile />;
     return (
-      <div className="file-item renaming new-item-row" style={{ paddingLeft: `${depth * 12 + 14}px` }}>
+      <div className="file-item renaming new-item-row" style={{ paddingLeft: rowIndent(depth) }}>
         <span className="file-twisty" aria-hidden="true" />
         <span className="file-icon">{icon}</span>
         <div className="file-rename-form">
@@ -5705,17 +5708,20 @@ function App() {
         ? /^(\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s+(.+)$/u.exec(f.name)
         : null;
       const displayName = emojiMatch ? emojiMatch[2] : f.name;
-      const customIcon = itemIcons[f.path] || (emojiMatch ? emojiMatch[1] : undefined);
-      const icon: React.ReactNode = customIcon || (
+      const ownIcon = itemIcons[f.path] && parseLineIcon(itemIcons[f.path]) !== "unknown" ? itemIcons[f.path] : undefined;
+      const customIcon = ownIcon || emojiMatch?.[1];
+      const icon: React.ReactNode = customIcon ? <ItemIcon value={customIcon} /> : (
         f.isDirectory
-          ? (isExpanded ? <IconFolderOpen filled={true} /> : <IconFolder filled={true} />)
-          : f.name.endsWith(".base") ? <IconDatabase />
+          ? (isExpanded ? <IconFolderOpen /> : <IconFolder />)
+          : f.name.endsWith(".base") ? <IconKanban />
           : f.name.endsWith(".habits") ? <IconHabits />
           : f.name.endsWith(".node") ? <IconNodes />
           : isImageFile(f.name) ? <IconImage />
           : isPdfFile(f.name) ? <IconPdf />
-          : <IconFile filled={false} />
+          : <IconFile />
       );
+
+      const iconClass = `file-icon${customIcon && !parseLineIcon(customIcon) ? " file-icon--emoji" : ""}`;
 
       // Renaming happens on the row itself — the name becomes a field in place, so the
       // item never jumps to the top of the sidebar and its position in the tree stays
@@ -5725,12 +5731,12 @@ function App() {
           <div key={f.path}>
             <div
               className={`file-item renaming ${f.isDirectory ? "directory" : ""} ${isSelected ? "selected" : ""} ${isActive ? "active" : ""}`}
-              style={{ paddingLeft: `${depth * 12 + 14}px` }}
+              style={{ paddingLeft: rowIndent(depth) }}
             >
               <span className="file-twisty" aria-hidden="true">
                 {f.isDirectory && <IconChevronRight />}
               </span>
-              <span className="file-icon" style={customColor ? { color: customColor } : undefined}>{icon}</span>
+              <span className={iconClass} style={customColor ? { color: customColor } : undefined}>{icon}</span>
               <form className="file-rename-form" onSubmit={handleRename}>
                 <input
                   ref={renameInputRef}
@@ -5761,7 +5767,7 @@ function App() {
           <div
             className={`file-item ${isActive ? "active" : ""} ${openPaths.has(f.path) || f.path === dockedPdf ? "open" : ""} ${f.isDirectory ? "directory" : ""} ${f.isDirectory && isExpanded ? "expanded" : ""} ${isCut ? "is-cut" : ""} ${isDragOver || fileDrop?.target === f.path ? "drag-over" : ""} ${isSelected ? "selected" : ""} ${f.path === flashedPath ? "flash" : ""}`}
             data-path={f.path}
-            style={{ paddingLeft: `${depth * 12 + 14}px` }}
+            style={{ paddingLeft: rowIndent(depth) }}
             onMouseDown={(e) => {
               // Middle button opens on release; no autoscroll cursor (Windows).
               if (e.button === 1) { e.preventDefault(); return; }
@@ -5853,7 +5859,7 @@ function App() {
             <span className="file-twisty" aria-hidden="true">
               {f.isDirectory && <IconChevronRight />}
             </span>
-            <span className="file-icon" style={customColor ? { color: customColor } : undefined}>{icon}</span>
+            <span className={iconClass} style={customColor ? { color: customColor } : undefined}>{icon}</span>
             <div className="file-name" style={customColor ? { color: customColor } : undefined}>
               <span className={(searchQuery && foldPath(f.name).includes(foldPath(searchQuery))) ? "search-match-name" : ""}>
                 {displayName.replace(/\.(md|base|habits|node)$/, "")}
@@ -6097,68 +6103,38 @@ function App() {
 
   // Foot of the sidebar: new kanban, habit-tracker and node files, file templates,
   // Focus, asking the notes (AI). Inserting a table, alarm, page link, drawing or sheet is in "/" and ⌘P.
-  // Descriptions stay tooltips.
+  // Icons alone; the name and what it does are the tooltip.
+  const vaultTool = (name: string, hint: string, icon: React.ReactNode, onClick: () => void, extra?: { active?: boolean; count?: number | null }) => (
+    <button className={`sidebar-tool${extra?.active ? " active" : ""}`} title={`${name}\n${hint}`} aria-label={name} onClick={onClick}>
+      {icon}
+      {extra?.count != null && <span className="sidebar-tool-count">{extra.count}</span>}
+    </button>
+  );
   const vaultTools = (
     <div className="sidebar-tools">
       {vaultPath && (
         <>
-          <button
-            className="sidebar-tool"
-            title={t("New .base file — a folder of notes as a kanban board or a table")}
-            onClick={() => startNewInput("base", vaultPath)}
-          >
-            {t("Kanban")}
-          </button>
-          <button
-            className="sidebar-tool"
-            title={t("New .habits file — a daily streak tracker")}
-            onClick={() => startNewInput("habits", vaultPath)}
-          >
-            {t("Habits")}
-          </button>
-          <button
-            className="sidebar-tool"
-            title={t("New .node file — rules that move, tag, rename and list notes for you")}
-            onClick={() => startNewInput("node", vaultPath)}
-          >
-            {t("Node")}
-          </button>
+          {vaultTool(t("Kanban"), t("New .base file — a folder of notes as a kanban board or a table"), <IconKanban />, () => startNewInput("base", vaultPath))}
+          {vaultTool(t("Habits"), t("New .habits file — a daily streak tracker"), <IconHabits />, () => startNewInput("habits", vaultPath))}
+          {vaultTool(t("Node"), t("New .node file — rules that move, tag, rename and list notes for you"), <IconNodes />, () => startNewInput("node", vaultPath))}
         </>
       )}
-      <button
-        className="sidebar-tool"
-        title={t("YAML fields new notes start with, per folder")}
-        onClick={() => { fileTemplatesSnapshotRef.current = fileTemplates; setShowTemplateEditor(true); }}
-      >
-        YAML
-        {fileTemplates.length > 0 && (
-          <span className="sidebar-tool-count">{fileTemplates.length}</span>
-        )}
-      </button>
-      <button
-        className={`sidebar-tool${focus.session ? " active" : ""}`}
-        title={focus.session ? t("Leave Focus (or press Esc twice)") : t("Full screen, the sound and alarms quiet, with a timer")}
-        onClick={() => (focus.session ? void focus.leave() : openFocusModal())}
-      >
-        {t("Focus")}
-        {focus.left !== null && <span className="sidebar-tool-count">{t("{m} min", { m: focus.left })}</span>}
-      </button>
-      {vaultPath && (
-        <button
-          className={`sidebar-tool${ai.open ? " active" : ""}`}
-          title={t("Ask about your notes, improve a text, make a board, an automation or a reminder ({keys})", { keys: isMac ? "⌘J" : "Ctrl+J" })}
-          onClick={() => (ai.open ? closeAi() : openAi())}
-        >
-          {t("AI")}
-        </button>
-      )}
+      {vaultTool("YAML", t("YAML fields new notes start with, per folder"), <Lucide name="braces" />,
+        () => { fileTemplatesSnapshotRef.current = fileTemplates; setShowTemplateEditor(true); },
+        { count: fileTemplates.length || null })}
+      {vaultTool(focus.left !== null ? `${t("Focus")} — ${t("{m} min", { m: focus.left })}` : t("Focus"),
+        focus.session ? t("Leave Focus (or press Esc twice)") : t("Full screen, the sound and alarms quiet, with a timer"), <Lucide name="timer" />,
+        () => (focus.session ? void focus.leave() : openFocusModal()),
+        { active: !!focus.session, count: focus.left })}
+      {vaultPath && vaultTool(t("AI"), t("Ask about your notes, improve a text, make a board, an automation or a reminder ({keys})", { keys: isMac ? "⌘J" : "Ctrl+J" }), <Lucide name="sparkles" />,
+        () => (ai.open ? closeAi() : openAi()), { active: ai.open })}
       {ANKI_ENABLED && (
         <button
           className="sidebar-tool"
           title="Flashcards (Anki trainer)"
           onClick={() => setShowAnki(true)}
         >
-          Flashcards
+          <Lucide name="graduation-cap" />
         </button>
       )}
     </div>
@@ -6601,23 +6577,23 @@ function App() {
           onClick={(e) => e.stopPropagation()}
         >
           {contextMenu.isMulti ? (<>
-            <div className="context-menu-item" onClick={() => { openMovePicker(Array.from(selectedPaths)); setContextMenu(null); }}>{t("Move to…")}</div>
+            <div className="context-menu-item" onClick={() => { openMovePicker(Array.from(selectedPaths)); setContextMenu(null); }}><Lucide name="folder-input" />{t("Move to…")}</div>
             <div className="context-menu-item delete" onClick={() => { void deleteMultiple(Array.from(selectedPaths)); setContextMenu(null); }}>
-              {tp("Delete {n} item|Delete {n} items", selectedPaths.size)}
+              <Lucide name="trash-2" />{tp("Delete {n} item|Delete {n} items", selectedPaths.size)}
             </div>
           </>) : (
             <>
               {contextMenu.isDirectory && (
                 <>
-                  <div className="context-menu-item" onClick={() => { startNewInput("file", contextMenu.path); setContextMenu(null); }}>{t("New file")}</div>
-                  <div className="context-menu-item" onClick={() => { startNewInput("folder", contextMenu.path); setContextMenu(null); }}>{t("New folder")}</div>
-                  <div className="context-menu-item" onClick={() => { startNewInput("base", contextMenu.path); setContextMenu(null); }}>{t("New kanban")}</div>
+                  <div className="context-menu-item" onClick={() => { startNewInput("file", contextMenu.path); setContextMenu(null); }}><Lucide name="file-plus" />{t("New file")}</div>
+                  <div className="context-menu-item" onClick={() => { startNewInput("folder", contextMenu.path); setContextMenu(null); }}><Lucide name="folder-plus" />{t("New folder")}</div>
+                  <div className="context-menu-item" onClick={() => { startNewInput("base", contextMenu.path); setContextMenu(null); }}><Lucide name="square-kanban" />{t("New kanban")}</div>
                   {/* Not into the cut folder itself or a folder inside it. */}
                   {clipboard && !isAtOrUnder(contextMenu.path, clipboard.path) && (
-                    <div className="context-menu-item" onClick={() => { handlePaste(contextMenu.path); setContextMenu(null); }}>{t("Paste here")}</div>
+                    <div className="context-menu-item" onClick={() => { handlePaste(contextMenu.path); setContextMenu(null); }}><Lucide name="clipboard-paste" />{t("Paste here")}</div>
                   )}
                   <div className="context-menu-sep" />
-                  <div className="context-menu-item" onClick={() => { void revealInFolder(contextMenu.path); setContextMenu(null); }}>{revealLabel}</div>
+                  <div className="context-menu-item" onClick={() => { void revealInFolder(contextMenu.path); setContextMenu(null); }}><Lucide name="folder-search" />{revealLabel}</div>
                   {!contextMenu.isRoot && <div className="context-menu-sep" />}
                 </>
               )}
@@ -6628,7 +6604,7 @@ function App() {
                     <div className="context-menu-item" onClick={() => {
                       handlePaste(contextMenu.path.substring(0, contextMenu.path.lastIndexOf("/")));
                       setContextMenu(null);
-                    }}>{t("Paste here")}</div>
+                    }}><Lucide name="clipboard-paste" />{t("Paste here")}</div>
                   )}
                   {/* Panes hold notes: a board, tracker or automation opened in one was its
                       raw YAML/JSON, autosaved as typed — as a click, ⌘-click or middle click
@@ -6636,13 +6612,13 @@ function App() {
                   {!isPreviewFile(contextMenu.path) && !/\.(base|habits|node)$/.test(contextMenu.path) && (
                     <>
                       <div className="context-menu-item" onClick={() => { void paneHandlesRef.current.get(notePaneId())?.openFile(contextMenu.path, true); setContextMenu(null); }}>
-                        {t("Open in new tab")}
+                        <Lucide name="square-plus" />{t("Open in new tab")}
                       </div>
                       <div className="context-menu-item" onClick={() => { addPaneToLayout(notePaneId(), contextMenu.path, "vertical"); setContextMenu(null); }}>
-                        {t("Open in right pane")}
+                        <Lucide name="panel-right" />{t("Open in right pane")}
                       </div>
                       <div className="context-menu-item" onClick={() => { addPaneToLayout(notePaneId(), contextMenu.path, "horizontal"); setContextMenu(null); }}>
-                        {t("Open below")}
+                        <Lucide name="panel-bottom" />{t("Open below")}
                       </div>
                       <div className="context-menu-sep" />
                     </>
@@ -6650,12 +6626,12 @@ function App() {
                   {/* A PDF beside the notes: the reader on the left, the panes on the right. */}
                   {isPdfFile(contextMenu.path) && (
                     <>
-                      <div className="context-menu-item" onClick={() => { dockPdf(contextMenu.path); setContextMenu(null); }}>{t("Open to the side")}</div>
+                      <div className="context-menu-item" onClick={() => { dockPdf(contextMenu.path); setContextMenu(null); }}><Lucide name="panel-right" />{t("Open to the side")}</div>
                       <div className="context-menu-sep" />
                     </>
                   )}
                   {/\.md$/i.test(contextMenu.path) && (
-                    <div className="context-menu-item" onClick={() => { void copyNoteLink(contextMenu.path); setContextMenu(null); }}>{t("Copy link")}</div>
+                    <div className="context-menu-item" onClick={() => { void copyNoteLink(contextMenu.path); setContextMenu(null); }}><Lucide name="link" />{t("Copy link")}</div>
                   )}
                   {/* The automations with a "From ⌘P" block run on the note picked here too —
                       where a file is acted on, as Finder's quick actions. Many fold away. */}
@@ -6666,7 +6642,7 @@ function App() {
                       <div key={g.path} className={`context-menu-item${graphs.length > 3 ? " context-menu-item--sub" : ""}`} onClick={() => {
                         void automationsRef.current?.runCommand(contextMenu.path, g.path);
                         setContextMenu(null);
-                      }}>{t("Run “{name}”", { name: g.name })}</div>
+                      }}><Lucide name="play" />{t("Run “{name}”", { name: g.name })}</div>
                     ));
                     return (
                       <>
@@ -6679,7 +6655,7 @@ function App() {
                               const menu = e.currentTarget.closest<HTMLDivElement>(".context-menu");
                               requestAnimationFrame(() => clampPopupToViewport(menu));
                             }}>
-                              {t("Automations")} <span className="context-menu-kbd">{contextMenu.runOpen ? "▾" : "▸"}</span>
+                              <Lucide name="workflow" />{t("Automations")} <span className="context-menu-kbd">{contextMenu.runOpen ? "▾" : "▸"}</span>
                             </div>
                             {contextMenu.runOpen && items}
                           </>
@@ -6688,17 +6664,17 @@ function App() {
                       </>
                     );
                   })()}
-                  <div className="context-menu-item" onClick={() => { void revealInFolder(contextMenu.path); setContextMenu(null); }}>{revealLabel}</div>
+                  <div className="context-menu-item" onClick={() => { void revealInFolder(contextMenu.path); setContextMenu(null); }}><Lucide name="folder-search" />{revealLabel}</div>
                   <div className="context-menu-sep" />
                 </>
               )}
               <div className="context-menu-item" onClick={() => {
                 setClipboard({ path: contextMenu.path, isDirectory: !!contextMenu.isDirectory });
                 setContextMenu(null);
-              }}>{t("Cut")}</div>
-              <div className="context-menu-item" onClick={() => { openMovePicker([contextMenu.path]); setContextMenu(null); }}>{t("Move to…")}</div>
+              }}><Lucide name="scissors" />{t("Cut")}</div>
+              <div className="context-menu-item" onClick={() => { openMovePicker([contextMenu.path]); setContextMenu(null); }}><Lucide name="folder-input" />{t("Move to…")}</div>
               {!contextMenu.isDirectory && (
-                <div className="context-menu-item" onClick={() => { void duplicateFile(contextMenu.path); setContextMenu(null); }}>{t("Duplicate")}</div>
+                <div className="context-menu-item" onClick={() => { void duplicateFile(contextMenu.path); setContextMenu(null); }}><Lucide name="copy-plus" />{t("Duplicate")}</div>
               )}
               <div className="context-menu-item" onClick={() => {
                 const name = contextMenu.path.split("/").pop() || "";
@@ -6707,23 +6683,21 @@ function App() {
                 setRenameTarget({ path: contextMenu.path, oldName: name, initial });
                 setRenameValue(initial);
                 setContextMenu(null);
-              }}>{t("Rename")}</div>
+              }}><Lucide name="pencil" />{t("Rename")}</div>
               <div className="context-menu-sep" />
-              <div className="context-menu-item" onClick={() => { colorTargetRef.current = contextMenu.path; setTimeout(() => colorInputRef.current?.click(), 10); setContextMenu(null); }}>{t("Set color")}</div>
+              <div className="context-menu-item" onClick={() => { colorTargetRef.current = contextMenu.path; setTimeout(() => colorInputRef.current?.click(), 10); setContextMenu(null); }}><Lucide name="palette" />{t("Set color")}</div>
               {itemColors[contextMenu.path] && (
-                <div className="context-menu-item" onClick={() => { saveItemColor(contextMenu.path, null); setContextMenu(null); }}>{t("Reset color")}</div>
+                <div className="context-menu-item" onClick={() => { saveItemColor(contextMenu.path, null); setContextMenu(null); }}><Lucide name="rotate-ccw" />{t("Reset color")}</div>
               )}
               <div className="context-menu-item" onClick={() => {
                 setIconInputTarget(contextMenu.path);
-                setIconInputValue(itemIcons[contextMenu.path] || "");
-                setIconInputPos({ x: contextMenu.x, y: contextMenu.y });
                 setContextMenu(null);
-              }}>{t("Set icon")}</div>
+              }}><Lucide name="smile-plus" />{t("Set icon")}</div>
               {itemIcons[contextMenu.path] && (
-                <div className="context-menu-item" onClick={() => { saveItemIcon(contextMenu.path, null); setContextMenu(null); }}>{t("Reset icon")}</div>
+                <div className="context-menu-item" onClick={() => { saveItemIcon(contextMenu.path, null); setContextMenu(null); }}><Lucide name="rotate-ccw" />{t("Reset icon")}</div>
               )}
               <div className="context-menu-sep" />
-              <div className="context-menu-item delete" onClick={() => { deleteFile(contextMenu.path); setContextMenu(null); }}>{t("Delete")}</div>
+              <div className="context-menu-item delete" onClick={() => { deleteFile(contextMenu.path); setContextMenu(null); }}><Lucide name="trash-2" />{t("Delete")}</div>
               </>)}
             </>
           )}
@@ -6741,21 +6715,13 @@ function App() {
         onChange={(e) => { const val = (e.target as HTMLInputElement).value; if (colorTargetRef.current) saveItemColor(colorTargetRef.current, val); }}
       />
 
-      {iconInputTarget && iconInputPos && (
-        <div className="icon-input-popup" ref={clampPopupToViewport} style={{ top: toCssPx(iconInputPos.y), left: toCssPx(iconInputPos.x) }} onClick={(e) => e.stopPropagation()}>
-          <input
-            autoFocus
-            maxLength={4}
-            placeholder="😀"
-            value={iconInputValue}
-            onChange={(e) => setIconInputValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") { saveItemIcon(iconInputTarget, iconInputValue.trim() || null); setIconInputTarget(null); setIconInputPos(null); }
-              if (e.key === "Escape") { setIconInputTarget(null); setIconInputPos(null); }
-            }}
-            onBlur={() => { saveItemIcon(iconInputTarget, iconInputValue.trim() || null); setIconInputTarget(null); setIconInputPos(null); }}
-          />
-        </div>
+      {iconInputTarget && (
+        <IconPicker
+          name={(iconInputTarget.split("/").pop() ?? "").replace(/\.(md|base|habits|node)$/, "")}
+          value={itemIcons[iconInputTarget] ?? ""}
+          onSave={(icon) => { void saveItemIcon(iconInputTarget, icon); }}
+          onClose={() => setIconInputTarget(null)}
+        />
       )}
 
       {isReloading && (

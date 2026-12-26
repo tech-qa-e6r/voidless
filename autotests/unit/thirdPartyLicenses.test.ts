@@ -19,6 +19,7 @@ describe("THIRD_PARTY_LICENSES.txt", () => {
 
   it("carries the notices for code that ships without a package", () => {
     expect(text).toContain("Lucide icons (ISC)");
+    expect(text).toContain("Copyright (c) 2013-present Cole Bemis"); // Feather, MIT
     expect(text).toContain("SIL OPEN FONT LICENSE Version 1.1");
     // Excalidraw's npm package has no license file, so its copyright line comes from extra-licenses.txt.
     expect(text).toContain("Copyright (c) 2020 Excalidraw");

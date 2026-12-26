@@ -17,7 +17,7 @@ import { parseBase } from "./base/parseBase";
 import { foldPath } from "./vaultPath";
 import { parseFmFields } from "./editorUtils";
 import { parseHabits } from "./habits/habitsData";
-import { IconDatabase, IconFile, IconFolder, IconHabits, IconNodes } from "./icons";
+import { IconFile, IconFolder, IconHabits, IconKanban, IconNodes } from "./icons";
 import { t, tp } from "./i18n";
 import { templateChoices } from "./templateFields";
 
@@ -40,7 +40,7 @@ function iconFor(change: AiChange): ReactNode {
   if (change.kind === "move" || change.kind === "folderFields") return <IconFolder />;
   const path = "path" in change ? change.path : "";
   const kind = kindOf(path);
-  return kind === "base" ? <IconDatabase /> : kind === "node" ? <IconNodes /> : kind === "habits" ? <IconHabits /> : <IconFile />;
+  return kind === "base" ? <IconKanban /> : kind === "node" ? <IconNodes /> : kind === "habits" ? <IconHabits /> : <IconFile />;
 }
 
 function titleFor(change: Exclude<AiChange, { kind: "text" }>): string {

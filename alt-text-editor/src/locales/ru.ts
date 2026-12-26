@@ -341,6 +341,8 @@ export const ru: Record<string, string> = {
   "Reset color": "Сбросить цвет",
   "Set icon": "Задать иконку",
   "Reset icon": "Сбросить иконку",
+  "An emoji, or an icon below": "Эмодзи или иконка ниже",
+  "Standard color": "Стандартный цвет",
   "{n} file|{n} files": "{n} файл|{n} файла|{n} файлов",
   "The note changed while the column window was open — table not updated": "Заметка изменилась, пока было открыто окно столбца, — таблица не обновлена",
   "Edit link…": "Изменить ссылку…",

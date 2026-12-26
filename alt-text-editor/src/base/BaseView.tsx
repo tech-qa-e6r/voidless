@@ -11,6 +11,7 @@ import { getChipStyle } from "../tableOps";
 import { centredScroll } from "./cardSplit";
 import "./base.css";
 import { t, tp } from "../i18n";
+import { ItemIcon, Lucide } from "../icons";
 import { toCssPx } from "../uiZoom";
 
 interface Props {
@@ -62,7 +63,7 @@ interface Props {
 
 export type CardAction = "tab" | "reveal" | "rename" | "delete";
 
-/** A note's colour and icon (an emoji), set in the sidebar (right-click → Color / Icon). */
+/** A note's colour and icon (an emoji or a Lucide one, itemIcon.ts), set in the sidebar (right-click → Color / Icon). */
 export interface NoteLook { color?: string; icon?: string }
 type NoteLookOf = (path: string) => NoteLook | undefined;
 
@@ -70,7 +71,7 @@ type NoteLookOf = (path: string) => NoteLook | undefined;
 export function NoteName({ name, look }: { name: string; look?: NoteLook }) {
   return (
     <>
-      {look?.icon && <span className="base-note-icon" aria-hidden="true">{look.icon}</span>}
+      {look?.icon && <span className="base-note-icon" aria-hidden="true"><ItemIcon value={look.icon} /></span>}
       <span style={look?.color ? { color: look.color } : undefined}>{name}</span>
     </>
   );
@@ -295,7 +296,7 @@ function CardMenu({ x, y, moveTo, onMove, onAction, onClose }: CardMenuProps) {
   const act = (a: CardAction) => { onClose(); onAction(a); };
   return (
     <div className="context-menu base-card-menu" ref={ref} style={{ top: toCssPx(y), left: toCssPx(x) }}>
-      <div className="context-menu-item" onClick={() => act("tab")}>{t("Open in a new tab")}</div>
+      <div className="context-menu-item" onClick={() => act("tab")}><Lucide name="square-plus" />{t("Open in a new tab")}</div>
       {moveTo.length > 0 && (
         <>
           <div className="context-menu-sep" />
@@ -306,10 +307,10 @@ function CardMenu({ x, y, moveTo, onMove, onAction, onClose }: CardMenuProps) {
         </>
       )}
       <div className="context-menu-sep" />
-      <div className="context-menu-item" onClick={() => act("reveal")}>{t("Show in the sidebar")}</div>
-      <div className="context-menu-item" onClick={() => act("rename")}>{t("Rename")}</div>
+      <div className="context-menu-item" onClick={() => act("reveal")}><Lucide name="folder-search" />{t("Show in the sidebar")}</div>
+      <div className="context-menu-item" onClick={() => act("rename")}><Lucide name="pencil" />{t("Rename")}</div>
       <div className="context-menu-sep" />
-      <div className="context-menu-item delete" onClick={() => act("delete")}>{t("Delete")}</div>
+      <div className="context-menu-item delete" onClick={() => act("delete")}><Lucide name="trash-2" />{t("Delete")}</div>
     </div>
   );
 }

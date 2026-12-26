@@ -313,6 +313,7 @@
 .base-note-icon {
   margin-right: 6px;
 }
+.base-note-icon svg { vertical-align: -3px; }
 
 .base-card-field {
   display: flex;

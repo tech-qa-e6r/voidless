@@ -99,7 +99,7 @@ The build isn't code-signed yet — Apple/Windows signing is in progress. Until 
 
 ## Guide
 
-**Bold** is a button or menu item as it reads on screen. `/table` is something to type, and → shows what you get: `/table` → a table. Keys are for Mac; on Windows use **Ctrl** for ⌘ and **Alt** for ⌥. The same tour is in the app: `⌘P` → *What's inside right now*.
+**Bold** is a button or menu item as it reads on screen. `/table` is something to type, and → shows what you get: `/table` → a table. Keys are for Mac; on Windows use **Ctrl** for ⌘ and **Alt** for ⌥. The same tour is in the app: `⌘P` → *What's inside right now*. The buttons at the foot of the sidebar are icons: hover one to see its name.
 
 [01 tasks](#01-tasks--progress) · [02 tags](#02-coloured-tags--column-sort) · [03 block links](#03-link-to-a-spot--highlight) · [04 alarms](#04-alarm--phone) · [05 fields](#05-folder-fields--fields-panel) · [06 kanban](#06-kanban--drag-and-drop) · [07 cards](#07-card-beside-the-board--table-view) · [08 node](#08-node--automations) · [09 habits](#09-habits--a-year-at-a-glance) · [10 drawings](#10-drawing--spreadsheet) · [11 AI](#11-ai-ask--write--make) · [12 colours](#12-colour--icon-in-the-sidebar) · [13 focus](#13-focus--quiet) · [14 Descartes square](#14-descartes-square--verdict) · [15 conflicts](#15-conflict-copy--side-by-side-compare) · [16 PDF reader](#16-pdf-reader--side-by-side)
 
@@ -189,7 +189,7 @@ It needs your own key, from Claude or OpenAI: Settings → **Plugins** → **AI*
 
 ### 12 Colour + icon in the sidebar
 
-Right-click a folder or a note → **Set color** and **Set icon** → a colour and an emoji by its name. They're stored in the vault itself and move with it to another computer.
+Right-click a folder or a note → **Set color** and **Set icon** → a colour, and an emoji or an outline icon in a muted colour by its name. They're stored in the vault itself and move with it to another computer.
 
 <img src="alt-text-editor/src/demo/guide/guide-02-color-icon.webp" width="298" alt="Colours and icons in the sidebar">
 
