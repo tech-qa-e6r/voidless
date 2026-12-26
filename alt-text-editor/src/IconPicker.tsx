@@ -4,6 +4,8 @@ import { Lucide } from "./icons";
 import { ICON_CHOICES, ICON_COLORS, clampEmoji, formatLineIcon, parseLineIcon } from "./itemIcon";
 import type { LucideName } from "./lucideIcons";
 
+const isMac = navigator.platform.toUpperCase().includes("MAC");
+
 interface Props {
   /** The item's name, shown so it's clear what the icon goes on. */
   name: string;
@@ -63,6 +65,11 @@ export function IconPicker({ name, value, onSave, onClose }: Props) {
             onChange={(e) => { setEmoji(clampEmoji(e.target.value)); setLine(null); }}
           />
           {t("An emoji, or an icon below")}
+          <span className="icon-picker-keys">
+            {t("All emoji")}
+            {/* The system's own emoji panel: it types into the focused field. */}
+            <kbd className="command-palette-kbd">{isMac ? t("⌃⌘Space") : t("Win + . (period)")}</kbd>
+          </span>
         </label>
         <div className="icon-picker-colors">
           {[undefined, ...ICON_COLORS].map((c) => (

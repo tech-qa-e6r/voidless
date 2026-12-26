@@ -503,6 +503,7 @@ html, body, #root {
 }
 .icon-picker-emoji input:focus { border-color: #a46500; }
 .icon-picker-emoji input::placeholder { opacity: 0.35; }
+.icon-picker-keys { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 11px; white-space: nowrap; }
 .icon-picker-colors { display: flex; justify-content: space-between; margin: 14px 4px 10px; }
 .icon-picker-color {
   width: 20px;
