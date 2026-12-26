@@ -19,6 +19,15 @@ describe("vault meta file", () => {
     expect(vaultMetaPath("C:\\V")).toBe("C:/V/_vault-meta.json");
   });
 
+  it("outline icons go apart from the emoji, where an older version doesn't read them", () => {
+    const icons = { "/v/a.md": "🔥", "/v/b.md": "lucide:star#c47e71" };
+    const text = serializeVaultMeta("/v", {}, icons);
+    expect(JSON.parse(text)).toEqual({ colors: {}, icons: { "a.md": "🔥" }, lineIcons: { "b.md": "lucide:star#c47e71" } });
+    expect(parseVaultMeta("/v", text)).toEqual({ colors: {}, icons });
+    // As a build between the two wrote them.
+    expect(parseVaultMeta("/v", '{"icons":{"b.md":"lucide:star"}}').icons).toEqual({ "/v/b.md": "lucide:star" });
+  });
+
   it("round-trips this vault's entries by relative path, other vaults' stay out", () => {
     const text = serializeVaultMeta(
       "/v",

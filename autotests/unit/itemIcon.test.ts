@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ICON_CHOICES, ICON_COLORS, formatLineIcon, parseLineIcon } from "../../alt-text-editor/src/itemIcon";
+import { ICON_CHOICES, ICON_COLORS, clampEmoji, formatLineIcon, parseLineIcon } from "../../alt-text-editor/src/itemIcon";
 import { ItemIcon } from "../../alt-text-editor/src/icons";
 
 // A sidebar item's own icon as saved: an emoji (every icon set before the outlines came)
@@ -20,6 +20,11 @@ describe("parseLineIcon / formatLineIcon", () => {
       expect(parseLineIcon(formatLineIcon({ name }))).toEqual({ name });
       for (const color of ICON_COLORS) expect(parseLineIcon(formatLineIcon({ name, color }))).toEqual({ name, color });
     }
+  });
+
+  it("an emoji made of several joined ones stays whole in the field", () => {
+    for (const e of ["👩‍💻", "👨‍👩‍👧‍👦", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "🏋🏽‍♀️", "📓", "AB", ""]) expect(clampEmoji(e)).toBe(e);
+    expect(clampEmoji("👩‍💻👩‍💻👩‍💻")).toBe("👩‍💻👩‍💻");
   });
 
   it("no icon or colour is offered twice", () => {

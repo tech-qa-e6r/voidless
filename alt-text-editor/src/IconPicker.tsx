@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "./i18n";
 import { Lucide } from "./icons";
-import { ICON_CHOICES, ICON_COLORS, formatLineIcon, parseLineIcon } from "./itemIcon";
+import { ICON_CHOICES, ICON_COLORS, clampEmoji, formatLineIcon, parseLineIcon } from "./itemIcon";
 import type { LucideName } from "./lucideIcons";
 
 interface Props {
@@ -58,10 +58,9 @@ export function IconPicker({ name, value, onSave, onClose }: Props) {
         <label className="icon-picker-emoji">
           <input
             ref={inputRef}
-            maxLength={4}
             placeholder="😀"
             value={emoji}
-            onChange={(e) => { setEmoji(e.target.value); setLine(null); }}
+            onChange={(e) => { setEmoji(clampEmoji(e.target.value)); setLine(null); }}
           />
           {t("An emoji, or an icon below")}
         </label>

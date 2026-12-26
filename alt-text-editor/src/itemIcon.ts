@@ -15,6 +15,11 @@ export function parseLineIcon(value: string): LineIcon | "unknown" | null {
   return { name: m[1] as LucideName, ...(m[2] && { color: m[2] }) };
 }
 
+/** What fits an icon's place: two characters as the eye counts them — "👩‍💻" is one, five
+ *  UTF-16 units long, so a maxLength cut it apart. */
+export const clampEmoji = (text: string): string =>
+  [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text)].slice(0, 2).map((s) => s.segment).join("");
+
 /** Muted, for the warm dark theme. */
 export const ICON_COLORS = [
   "#c47e71", "#c18c9e", "#ce9873", "#c5ad78", "#a3ad79",

@@ -810,6 +810,11 @@ function App() {
   // No template on a folder → a new note there starts without YAML.
   const [fileTemplates, setFileTemplates] = React.useState<FileTemplate[]>([]);
   const [quickOpenMode, setQuickOpenMode] = React.useState<QuickOpenMode | null>(null);
+  // Opened by their keys over the icon window, these take its place: under them it kept
+  // Enter for itself.
+  useEffect(() => {
+    if (quickOpenMode || isCommandPaletteOpen || isTemplatePickerOpen) setIconInputTarget(null);
+  }, [quickOpenMode, isCommandPaletteOpen, isTemplatePickerOpen]);
   /** What the "Move to" picker moves (quickOpenMode "move"). */
   const [movePicked, setMovePicked] = React.useState<string[]>([]);
   // Page-link picker target: the [[…]] range whose ✎ was pressed, or null = insert at the caret.
@@ -6123,9 +6128,10 @@ function App() {
         () => { fileTemplatesSnapshotRef.current = fileTemplates; setShowTemplateEditor(true); },
         { count: fileTemplates.length || null })}
       {vaultTool(focus.left !== null ? `${t("Focus")} — ${t("{m} min", { m: focus.left })}` : t("Focus"),
-        focus.session ? t("Leave Focus (or press Esc twice)") : t("Full screen, the sound and alarms quiet, with a timer"), <Lucide name="timer" />,
+        focus.session ? t("Leave Focus (or press Esc twice)") : t("Full screen, the sound and alarms quiet, with a timer"),
+        focus.left !== null ? <span className="sidebar-tool-minutes">{focus.left}</span> : <Lucide name="timer" />,
         () => (focus.session ? void focus.leave() : openFocusModal()),
-        { active: !!focus.session, count: focus.left })}
+        { active: !!focus.session })}
       {vaultPath && vaultTool(t("AI"), t("Ask about your notes, improve a text, make a board, an automation or a reminder ({keys})", { keys: isMac ? "⌘J" : "Ctrl+J" }), <Lucide name="sparkles" />,
         () => (ai.open ? closeAi() : openAi()), { active: ai.open })}
       {ANKI_ENABLED && (

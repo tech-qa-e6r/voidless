@@ -123,7 +123,7 @@ html, body, #root {
 }
 .sidebar-tool.active { color: #d4a555; border-color: rgba(164, 101, 0, 0.6); }
 
-/* Templates, or Focus's minutes left: in the corner, over nothing of the icon. */
+/* How many templates there are: in the corner, over nothing of the icon. */
 .sidebar-tool-count {
   position: absolute;
   right: 2px;
@@ -132,6 +132,9 @@ html, body, #root {
   line-height: 1;
   color: #d49a3c;
 }
+
+/* Focus's minutes left, in place of its icon: three digits beside it don't fit a narrow sidebar. */
+.sidebar-tool-minutes { font-size: 11px; font-variant-numeric: tabular-nums; }
 
 /* Same tone as the breadcrumb, not the sidebar it sits in: the transparent title
    bar above shows the window background (#211e19 too), so the strip across the top
@@ -468,7 +471,16 @@ html, body, #root {
 .file-icon--emoji { opacity: 0.7; }
 
 /* A sidebar item's icon: an emoji, or an outline in a muted colour (IconPicker.tsx). */
-.icon-picker { width: 400px; max-width: calc(100vw - 32px); padding: 14px; }
+.icon-picker {
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  /* Below the overlay's 18%: in a low window the grid gives way, not the buttons. */
+  max-height: calc(var(--app-height, 100vh) * 0.82 - 12px);
+  padding: 14px;
+}
+.icon-picker > :not(.icon-picker-grid) { flex-shrink: 0; }
 .icon-picker-title {
   margin-bottom: 10px;
   color: #888;
@@ -510,6 +522,7 @@ html, body, #root {
   display: grid;
   grid-template-columns: repeat(10, 1fr);
   gap: 2px;
+  min-height: 0;
   max-height: calc(var(--app-height, 100vh) * 0.45);
   overflow-y: auto;
   color: #a0a0a0;
