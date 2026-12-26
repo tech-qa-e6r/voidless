@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "./i18n";
 import { matchScore } from "./fuzzyMatch";
 
-// "link" is "open" with another purpose: the picked note becomes a page link.
-export type QuickOpenMode = "open" | "new" | "link";
+// "link" is "open" with another purpose: the picked note becomes a page link. "move" lists
+// folders instead of notes: the picked one is where the files go.
+export type QuickOpenMode = "open" | "new" | "link" | "move";
 
 interface Props {
   mode: QuickOpenMode | null;
-  /** Every note in the vault, absolute paths. */
+  /** Every note in the vault — in "move", the folders to pick from — absolute paths. */
   paths: string[];
   /** Vault root, stripped from the labels so the list stays readable. */
   vaultPath: string;
@@ -16,11 +17,13 @@ interface Props {
   onClose: () => void;
   /** Notes opened last, newest first: on top when nothing is typed, and first among equals. */
   recent?: string[];
+  /** "move": the line over the field, saying what is moved. */
+  title?: string;
 }
 
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1).replace(/\.md$/i, "");
 
-export function QuickOpen({ mode, paths, vaultPath, onOpen, onCreate, onClose, recent = [] }: Props) {
+export function QuickOpen({ mode, paths, vaultPath, onOpen, onCreate, onClose, recent = [], title }: Props) {
   const [search, setSearch] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -58,12 +61,14 @@ export function QuickOpen({ mode, paths, vaultPath, onOpen, onCreate, onClose, r
     const recency = (p: string) => rank.get(p) ?? recent.length;
     return paths
       .map((p) => {
-        const name = matchScore(baseName(p), search);
+        // A folder's name is all name; the vault root goes by the vault's own.
+        const label = mode !== "move" ? baseName(p) : p === vaultPath ? p.split(/[\\/]/).pop() || p : p.slice(p.lastIndexOf("/") + 1);
+        const name = matchScore(label, search);
         const where = name >= 0 ? 10 + name : matchScore(rel(p).replace(/\.md$/i, ""), search);
-        return { path: p, name: baseName(p), folder: folder(p), score: where };
+        return { path: p, name: label, folder: folder(p), score: where };
       })
       .filter((e) => e.score >= 0)
-      .sort((a, b) => b.score - a.score || recency(a.path) - recency(b.path) || a.name.localeCompare(b.name))
+      .sort((a, b) => b.score - a.score || recency(a.path) - recency(b.path) || (mode === "move" ? a.path.localeCompare(b.path) : 0) || a.name.localeCompare(b.name))
       .slice(0, 50);
   }, [mode, search, paths, vaultPath, recent]);
 
@@ -107,12 +112,12 @@ export function QuickOpen({ mode, paths, vaultPath, onOpen, onCreate, onClose, r
     <div className="command-palette-overlay" onClick={onClose}>
       <div className="command-palette" onClick={(e) => e.stopPropagation()}>
         <div className="command-palette-header" style={{ padding: "8px 12px 4px", fontSize: "11px", opacity: 0.5 }}>
-          {mode === "open" ? t("Open file") : mode === "link" ? t("Link to page — pick the note the button opens") : t("New file")}
+          {mode === "move" ? title : mode === "open" ? t("Open file") : mode === "link" ? t("Link to page — pick the note the button opens") : t("New file")}
         </div>
         <input
           ref={inputRef}
           type="text"
-          placeholder={mode === "new" ? t("New file name...") : t("File name...")}
+          placeholder={mode === "new" ? t("New file name...") : mode === "move" ? t("Folder name...") : t("File name...")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           onKeyDown={handleKeyDown}

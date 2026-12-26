@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dropPathKeys, outermostPaths, remapPathKeys, sidebarPasteDir } from "../../alt-text-editor/src/pathMeta";
+import { dropPathKeys, moveTargets, outermostPaths, remapPathKeys, sidebarPasteDir } from "../../alt-text-editor/src/pathMeta";
 
 describe("remapPathKeys", () => {
   it("moves the key of the item itself", () => {
@@ -136,5 +136,27 @@ describe("sidebarPasteDir", () => {
     expect(sidebarPasteDir([`${root}/a.md`], `${root}/Work/b.md`, root, isFolder)).toBe(root);
     expect(sidebarPasteDir([`${root}/Work`], `${root}/a.md`, root, isFolder)).toBe(`${root}/Work`);
     expect(sidebarPasteDir([`${root}/Work/c.md`], `${root}/Work`, root, isFolder)).toBeNull();
+  });
+});
+
+describe("moveTargets — the folders the Move to picker offers", () => {
+  const folders = ["/v", "/v/Work", "/v/Work/Deep", "/v/Workshop"];
+
+  it("leaves out the folder the file is in, the root offered otherwise", () => {
+    expect(moveTargets(folders, ["/v/Work/a.md"])).toEqual(["/v", "/v/Work/Deep", "/v/Workshop"]);
+    expect(moveTargets(folders, ["/v/a.md"])).toEqual(["/v/Work", "/v/Work/Deep", "/v/Workshop"]);
+  });
+
+  it("never offers a moved folder itself or one inside it", () => {
+    expect(moveTargets(folders, ["/v/Work"])).toEqual(["/v/Workshop"]);
+  });
+
+  it("several files: a folder only some of them are in stays", () => {
+    expect(moveTargets(folders, ["/v/a.md", "/v/Work/b.md"])).toEqual(folders);
+  });
+
+  it("a Windows root with backslashes", () => {
+    const root = "C:\\Users\\me\\Vault";
+    expect(moveTargets([root, `${root}/Work`], [`${root}/a.md`])).toEqual([`${root}/Work`]);
   });
 });

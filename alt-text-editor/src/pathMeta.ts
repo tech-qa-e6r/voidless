@@ -63,3 +63,11 @@ export function sidebarPasteDir(selected: string[], cut: string, root: string, i
   const at = path.lastIndexOf("/");
   return at > 0 ? path.slice(0, at) : root;
 }
+
+/** The folders `sources` can be moved into (the "Move to" list): not one of them or a folder
+ *  inside it, nor the folder all of them are in already. */
+export function moveTargets(folders: readonly string[], sources: readonly string[]): string[] {
+  const parent = (p: string) => p.slice(0, p.lastIndexOf("/"));
+  return folders.filter((d) =>
+    !sources.some((s) => d === s || d.startsWith(`${s}/`)) && !sources.every((s) => parent(s) === d));
+}

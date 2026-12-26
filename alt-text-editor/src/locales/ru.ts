@@ -650,6 +650,11 @@ export const ru: Record<string, string> = {
   // Pickers, palette, link / merge windows, toasts
   "Open file": "Открыть файл",
   "Link to page — pick the note the button opens": "Ссылка на страницу — выберите заметку, которую откроет кнопка",
+  "Move file to folder": "Переместить файл в папку",
+  "Move to…": "Переместить в…",
+  "Move “{name}” to": "Переместить «{name}» в",
+  "Move {n} item to|Move {n} items to": "Переместить {n} объект в|Переместить {n} объекта в|Переместить {n} объектов в",
+  "Folder name...": "Имя папки...",
   "New file name...": "Имя нового файла...",
   "File name...": "Имя файла...",
   "Created in the vault root. Enter to create, Esc to cancel.": "Создаётся в корне хранилища. Enter — создать, Esc — отмена.",

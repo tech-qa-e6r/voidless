@@ -33,7 +33,7 @@ import { WhatsNewModal } from "./WhatsNewModal";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { type NavHistory, emptyNavHistory, recordNav, canNav, stepNav, retargetNav, dropNav, isAtOrUnder } from "./navHistory";
 import { rewriteRelativeLinks } from "./linkPaths";
-import { dropPathKeys, outermostPaths, remapPathKeys, sidebarPasteDir } from "./pathMeta";
+import { dropPathKeys, moveTargets, outermostPaths, remapPathKeys, sidebarPasteDir } from "./pathMeta";
 import { loadTemplates, fieldsForFolder, templateForFolder, remapTemplateFolders, type FileTemplate } from "./fileTemplates";
 import { folderYamlFields, sameYamlFields, conformFrontmatter, planDroppedKeys } from "./folderYaml";
 import { QuickOpen, type QuickOpenMode } from "./QuickOpen";
@@ -810,6 +810,8 @@ function App() {
   // No template on a folder → a new note there starts without YAML.
   const [fileTemplates, setFileTemplates] = React.useState<FileTemplate[]>([]);
   const [quickOpenMode, setQuickOpenMode] = React.useState<QuickOpenMode | null>(null);
+  /** What the "Move to" picker moves (quickOpenMode "move"). */
+  const [movePicked, setMovePicked] = React.useState<string[]>([]);
   // Page-link picker target: the [[…]] range whose ✎ was pressed, or null = insert at the caret.
   const pageLinkTargetRef = useRef<{ paneId: string; from: number; to: number; raw: string } | null>(null);
   // "Link to block": where the link goes, what it replaces and what it says ("" = the
@@ -2957,6 +2959,17 @@ function App() {
       // Was a "Report" button in the breadcrumb; it read as alarming for everyday
       // users, so it lives in the command palette now.
       { id: "whats-new", name: t("What's inside right now"), paletteOnly: true, callback: () => openWhatsNew() },
+      // What's on screen: the note, or the board, picture, PDF over it.
+      {
+        id: "move-file",
+        name: t("Move file to folder"),
+        paletteOnly: true,
+        callback: () => {
+          const file = activeFileRef.current;
+          if (file) openMovePicker([file]);
+          else showToast(t("Open a note first"), "info");
+        },
+      },
       // The automations with a "Command" block, on the note in front of you.
       {
         id: "run-automations",
@@ -4519,6 +4532,17 @@ function App() {
     return landed;
   };
 
+  /** ⌘P and the sidebar's right-click: the list of folders to move `paths` into. */
+  const openMovePicker = (paths: string[]) => {
+    setMovePicked(paths);
+    setQuickOpenMode("move");
+  };
+  const movePickedTo = async (dir: string) => {
+    const landed = await moveItems(movePicked, dir);
+    // Where it went: nothing was dragged there, so the row is shown.
+    if (landed.length) flashSidebarItem(landed[0].to);
+  };
+
   // Pasted screenshots are linked relative to the note that owns them, so a move
   // silently breaks every one of them. Rewrite the moved notes' bodies to keep the
   // links resolving (both the moved file itself and every .md inside a moved folder).
@@ -4727,6 +4751,12 @@ function App() {
     walk(files);
     return out.sort((a, b) => a.localeCompare(b));
   }, [files, vaultPath]);
+
+  // The folders the "Move to" picker offers, the vault root among them.
+  const moveFolders = React.useMemo(
+    () => (vaultPath ? moveTargets([vaultPath, ...allFolderPaths.map((p) => `${vaultPath}/${p}`)], movePicked) : []),
+    [allFolderPaths, vaultPath, movePicked],
+  );
 
   // Vault-relative note names (no ".md") for the automation canvas's note fields.
   const automationNotes = React.useMemo(
@@ -6514,9 +6544,12 @@ function App() {
 
       <QuickOpen
         mode={quickOpenMode}
-        paths={allNotePaths}
+        paths={quickOpenMode === "move" ? moveFolders : allNotePaths}
         vaultPath={vaultPath ?? ""}
-        onOpen={(path) => (quickOpenMode === "link" ? insertPageLink(path) : openNoteInActivePane(path))}
+        title={movePicked.length === 1
+          ? t("Move “{name}” to", { name: movePicked[0].slice(movePicked[0].lastIndexOf("/") + 1).replace(/\.(md|base|habits|node)$/, "") })
+          : tp("Move {n} item to|Move {n} items to", movePicked.length)}
+        onOpen={(path) => (quickOpenMode === "move" ? void movePickedTo(path) : quickOpenMode === "link" ? insertPageLink(path) : openNoteInActivePane(path))}
         onCreate={(name) => void createNoteInRoot(name)}
         recent={quickOpenMode ? recentlyVisited() : undefined}
         onClose={() => setQuickOpenMode(null)}
@@ -6567,11 +6600,12 @@ function App() {
           style={{ top: toCssPx(contextMenu.y), left: toCssPx(contextMenu.x) }}
           onClick={(e) => e.stopPropagation()}
         >
-          {contextMenu.isMulti ? (
+          {contextMenu.isMulti ? (<>
+            <div className="context-menu-item" onClick={() => { openMovePicker(Array.from(selectedPaths)); setContextMenu(null); }}>{t("Move to…")}</div>
             <div className="context-menu-item delete" onClick={() => { void deleteMultiple(Array.from(selectedPaths)); setContextMenu(null); }}>
               {tp("Delete {n} item|Delete {n} items", selectedPaths.size)}
             </div>
-          ) : (
+          </>) : (
             <>
               {contextMenu.isDirectory && (
                 <>
@@ -6662,6 +6696,7 @@ function App() {
                 setClipboard({ path: contextMenu.path, isDirectory: !!contextMenu.isDirectory });
                 setContextMenu(null);
               }}>{t("Cut")}</div>
+              <div className="context-menu-item" onClick={() => { openMovePicker([contextMenu.path]); setContextMenu(null); }}>{t("Move to…")}</div>
               {!contextMenu.isDirectory && (
                 <div className="context-menu-item" onClick={() => { void duplicateFile(contextMenu.path); setContextMenu(null); }}>{t("Duplicate")}</div>
               )}
