@@ -234,11 +234,11 @@ function VarButton({ node, c, extra = [] }: { node: GraphNode; c: FieldsContext;
   );
 }
 
-/** One setting: its name on the left, its control on the right — `wide`: under it. Not a
- *  <label>: a click in an open list would go on to the label's field. */
-function Row({ label, wide = false, bad = false, children }: { label: string; wide?: boolean; bad?: boolean; children: React.ReactNode }) {
+/** One setting: its name, its control under it. Not a <label>: a click in an open list
+ *  would go on to the label's field. */
+function Row({ label, bad = false, children }: { label: string; bad?: boolean; children: React.ReactNode }) {
   return (
-    <div className={`nv-param${wide ? " nv-param--wide" : ""}${bad ? " nv-param--bad" : ""}`} role="group" aria-label={label}>
+    <div className={`nv-param${bad ? " nv-param--bad" : ""}`} role="group" aria-label={label}>
       <span className="nv-param-label nv-param-label--click"
         onClick={(e) => e.currentTarget.closest(".nv-param")?.querySelector<HTMLElement>("input, textarea")?.focus({ preventScroll: true })}>
         {label}
@@ -320,7 +320,7 @@ function Schedule({ node, c }: { node: GraphNode; c: FieldsContext }) {
           title={bad ? t("Time as 09:30 — until then this schedule doesn't run") : undefined}
           onChange={(v) => c.set(node, "time", v)} onDone={c.focusCanvas} />
       </Row>
-      <Row label={t("Days")} wide>
+      <Row label={t("Days")}>
         <div className="nv-days" title={t("No days picked — every day")}>
           {WEEKDAYS.map((d, i) => (
             <button key={d} className={`nv-day${days.includes(d) ? " on" : ""}`}
@@ -500,7 +500,7 @@ export function NodeFields({ node, c }: { node: GraphNode; c: FieldsContext }): 
       );
     case "appendText":
       return (
-        <Row label={t("Text")} wide>
+        <Row label={t("Text")}>
           <textarea className="nv-input nv-textarea" rows={5} value={strParam(p.text)} spellCheck={false}
             placeholder={t("e.g. ## Plan for {{date}}")} onChange={(e) => c.set(node, "text", e.target.value)} />
           <VarButton node={node} c={c} />
@@ -579,7 +579,7 @@ export function NodeFields({ node, c }: { node: GraphNode; c: FieldsContext }): 
     case "ai":
       return (
         <>
-          <Row label={t("What to do")} wide>
+          <Row label={t("What to do")}>
             <textarea className="nv-input nv-textarea" rows={5} value={strParam(p.instruction)} spellCheck={false}
               placeholder={t("e.g. Shorten it to five sentences")} onChange={(e) => c.set(node, "instruction", e.target.value)} />
           </Row>

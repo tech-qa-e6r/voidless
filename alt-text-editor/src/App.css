@@ -418,14 +418,33 @@ html, body, #root {
   pointer-events: none;
 }
 
-/* A folder is told from a file by its weight, a lighter tone, the twisty and a little air
-   above it — no frame: ten in a row were a stack of boxes. */
+/* A folder is a button, as the search box and the tools at the foot are; a file is plain
+   text. The frame is drawn inside the row, from the folder's own depth (--indent is its
+   parent's): the row itself stays full width for clicks and drops. */
 .file-item.directory {
   color: #a0a0a0;
   font-weight: 600;
-  margin-top: 4px;
+  margin: 3px 0;
+  background: transparent;
+  isolation: isolate;
 }
+.file-item.directory::after {
+  content: '';
+  position: absolute;
+  inset: 0 6px;
+  z-index: -1;
+  background: #25221d;
+  border: 0.5px solid #33302b;
+  border-radius: var(--radius);
+  pointer-events: none;
+  transition: background 0.1s, border-color 0.1s;
+}
+.file-children .file-item.directory::after { left: calc(22px + var(--indent, 0) * 16px); }
 .file-item.directory:hover { color: #ccc; }
+.file-item.directory:hover::after { background: #2a2722; border-color: #494641; }
+.file-item.directory.active { color: #d4a555; }
+.file-item.directory.active::after,
+.file-item.directory.selected::after { background: #2d251a; border-color: rgba(164, 101, 0, 0.5); }
 
 /* Twisty: dim by default so a long folder list stays calm, brighter under the
    cursor. Files render the same empty slot to keep names aligned. */
