@@ -9,7 +9,7 @@ import {
   KIND_ORDER, NODE_KINDS, PARAM_CHOICES, connect, parseGraph, serializeGraph, strParam, topoOrder,
   type GraphLink, type GraphNode, type NodeGraph, type NodeKind, type ParamValue, type PortName,
 } from "../automation/nodeGraph";
-import { NODE_W, estimatedHeight, freeSpot } from "../automation/nodeGeometry";
+import { NODE_W, freeSpot } from "../automation/nodeGeometry";
 import { MAX_PATTERN, scheduleTime, textPattern } from "../automation/nodeRun";
 import { allCardWarnings, refusalReason } from "../automation/nodeWarnings";
 
@@ -78,13 +78,9 @@ function whyNot(graph: NodeGraph, from: string, port: PortName, to: string): str
   return refusalReason(graph, from, port, to) ?? "it would close a loop";
 }
 
-/** What a card with many settings (On schedule, List, AI) takes past its estimated height. */
-const ROOM = 100;
-
 /** Blocks in columns by how far they are from a source, each beside what feeds it. Those
  *  `was` has stay where the person put them. */
 function layOut(graph: NodeGraph, was?: NodeGraph): NodeGraph {
-  const heights = new Map(graph.nodes.map((n) => [n.id, estimatedHeight(n.kind) + ROOM]));
   const placed: GraphNode[] = graph.nodes.flatMap((n) => {
     const old = was?.nodes.find((m) => m.id === n.id);
     return old ? [{ ...n, x: old.x, y: old.y }] : [];
@@ -93,9 +89,9 @@ function layOut(graph: NodeGraph, was?: NodeGraph): NodeGraph {
   for (const n of topoOrder(graph)) {
     if (at.has(n.id)) continue;
     const feeds = graph.links.filter((l) => l.to === n.id).flatMap((l) => at.get(l.from) ?? []);
-    const x = feeds.length ? Math.max(...feeds.map((f) => f.x)) + NODE_W + 54 : 40;
+    const x = feeds.length ? Math.max(...feeds.map((f) => f.x)) + NODE_W + 60 : 40;
     const y = feeds.length ? Math.min(...feeds.map((f) => f.y)) : 60;
-    const spot = { ...n, ...freeSpot(placed, heights, x, y, heights.get(n.id)!) };
+    const spot = { ...n, ...freeSpot(placed, x, y) };
     placed.push(spot);
     at.set(n.id, spot);
   }

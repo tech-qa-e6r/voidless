@@ -1,5 +1,6 @@
-// What a card on the .node canvas holds below its ports: the node's fields, and a line
-// at the bottom — what "Run now" would do, or what the node still needs.
+// What a block of a .node canvas is set to: its fields, one to a row, and the line under
+// them — what "Run now" would do, or what the block still needs — for the panel on the
+// right (NodePanel); the card on the canvas says both in a line (nodeSummary, nodeWarns).
 
 import React from "react";
 import { getLang, t, tp } from "../i18n";
@@ -233,18 +234,40 @@ function VarButton({ node, c, extra = [] }: { node: GraphNode; c: FieldsContext;
   );
 }
 
-/** A field's label with its "{ }" — for the texts that take variables. Not inside a
- *  <label>: its first control would be the button, and a click on the caption opened the
- *  list instead of putting the caret in the field. */
-function VarsLabel({ label, node, c, extra }: { label: string; node: GraphNode; c: FieldsContext; extra?: [string, string][] }) {
+/** One setting: its name on the left, its control on the right — `wide`: under it. Not a
+ *  <label>: a click in an open list would go on to the label's field. */
+function Row({ label, wide = false, bad = false, children }: { label: string; wide?: boolean; bad?: boolean; children: React.ReactNode }) {
   return (
-    <span className="nv-param-head">
+    <div className={`nv-param${wide ? " nv-param--wide" : ""}${bad ? " nv-param--bad" : ""}`} role="group" aria-label={label}>
       <span className="nv-param-label nv-param-label--click"
-        onClick={(e) => e.currentTarget.closest(".nv-param")?.querySelector<HTMLElement>("input.nv-input, textarea.nv-input")?.focus({ preventScroll: true })}>
+        onClick={(e) => e.currentTarget.closest(".nv-param")?.querySelector<HTMLElement>("input, textarea")?.focus({ preventScroll: true })}>
         {label}
       </span>
-      <VarButton node={node} c={c} extra={extra} />
-    </span>
+      <div className="nv-param-value">{children}</div>
+    </div>
+  );
+}
+
+/** What a list setting holds (the Except folders, a table's columns): a click takes one
+ *  off. More than a few are one line — "9 folders" — that opens. */
+function Picked({ items, count, onRemove }: { items: string[]; count: string; onRemove: (item: string) => void }) {
+  const FEW = 3;
+  const [open, setOpen] = React.useState(false);
+  if (!items.length) return null;
+  const many = items.length > FEW;
+  return (
+    <>
+      {many && <button type="button" className="nv-picked-btn" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? "▾" : "▸"} {count}</button>}
+      {(open || !many) && (
+        <div className="nv-chips">
+          {items.map((f) => (
+            <span key={f} className="nv-chip" title={`${f}\n${t("Remove")}`} onClick={() => onRemove(f)}>
+              <span className="nv-chip-text">{f}</span> <span className="nv-chip-x">×</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -260,21 +283,10 @@ function FolderScope({ node, c }: { node: GraphNode; c: FieldsContext }) {
   const except = strList(node.params.except);
   return (
     <>
-      <label className="nv-param">
-        <span className="nv-param-label">{t("Folder")}</span>
+      <Row label={t("Folder")}>
         <PathPicker paths value={strParam(node.params.folder)} options={c.folders} rootLabel="/" placeholder={t("whole vault")} onChange={(v) => c.set(node, "folder", v)} />
-      </label>
-      <div className="nv-param">
-        <span className="nv-param-label">{t("Except")}</span>
-        {except.length > 0 && (
-          <div className="nv-chips">
-            {except.map((f) => (
-              <span key={f} className="nv-chip" title={`${f}\n${t("Remove")}`} onClick={() => c.set(node, "except", except.filter((x) => x !== f))}>
-                <span className="nv-chip-text">{f}</span> <span className="nv-chip-x">×</span>
-              </span>
-            ))}
-          </div>
-        )}
+      </Row>
+      <Row label={t("Except")}>
         <PathPicker
           paths
           value=""
@@ -282,19 +294,9 @@ function FolderScope({ node, c }: { node: GraphNode; c: FieldsContext }) {
           placeholder={t("+ folder")}
           onChange={(v) => { if (v && !except.includes(v)) c.set(node, "except", [...except, v]); }}
         />
-      </div>
+        <Picked items={except} count={tp("{n} folder|{n} folders", except.length)} onRemove={(f) => c.set(node, "except", except.filter((x) => x !== f))} />
+      </Row>
     </>
-  );
-}
-
-/** A row's caption that puts the caret in its field, as a <label> would — the rows with
- *  a picker aren't labels: a click in the open list would go on to the label's field. */
-function Caption({ text }: { text: string }) {
-  return (
-    <span className="nv-param-label nv-param-label--click"
-      onClick={(e) => e.currentTarget.closest(".nv-param")?.querySelector<HTMLElement>("input")?.focus({ preventScroll: true })}>
-      {text}
-    </span>
   );
 }
 
@@ -312,51 +314,24 @@ function Schedule({ node, c }: { node: GraphNode; c: FieldsContext }) {
   const bad = scheduleTime(strParam(node.params.time)) === null;
   return (
     <>
-      <div className="nv-param nv-param--row">
-        <Caption text={t("At")} />
+      <Row label={t("Time")}>
         {/* Empty: once a day, as soon as the app is up — the foot says it in words. */}
         <TimeField skin="nv" optional value={strParam(node.params.time)} bad={bad}
           title={bad ? t("Time as 09:30 — until then this schedule doesn't run") : undefined}
           onChange={(v) => c.set(node, "time", v)} onDone={c.focusCanvas} />
-      </div>
-      <div className="nv-days" title={t("No days picked — every day")}>
-        {WEEKDAYS.map((d, i) => (
-          <button key={d} className={`nv-day${days.includes(d) ? " on" : ""}`}
-            // Clicked, the canvas takes the keys back (WebKit leaves them on the page);
-            // pressed with Space, the focus stays for the next day.
-            onClick={(e) => { c.set(node, "days", days.includes(d) ? days.filter((x) => x !== d) : WEEKDAYS.filter((w) => w === d || days.includes(w))); if (e.detail > 0) c.focusCanvas(); }}>
-            {labels[i]}
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
-
-/** A YAML field's name and, unless `noValue`, its value — picked from what the notes hold. */
-function FieldAndValue({ node, c, ops }: { node: GraphNode; c: FieldsContext; ops: React.ReactNode }) {
-  const stats = c.fieldStats.get(node.id) ?? [];
-  const field = strParam(node.params.field).trim().toLowerCase();
-  const values = stats.find((f) => f.key.toLowerCase() === field)?.values ?? [];
-  const op = strParam(node.params.op);
-  const noValue = op === "empty" || op === "notEmpty" || op === "clear";
-  return (
-    <>
-      <label className="nv-param">
-        <span className="nv-param-label">{t("Field")}</span>
-        <PathPicker value={strParam(node.params.field)} options={stats.map((f) => f.key)} allowNew placeholder="status" onChange={(v) => c.set(node, "field", v)} />
-      </label>
-      <div className="nv-param nv-param--row nv-param--wrap">
-        {ops}
-        {!noValue && (
-          // The value and its "{ }" go to the next line together when a long option
-          // ("set if empty") leaves them no room.
-          <div className="nv-param-value">
-            <PathPicker value={strParam(node.params.value)} options={values} allowNew placeholder={node.kind === "setField" ? "{{date}}" : "done"} onChange={(v) => c.set(node, "value", v)} />
-            {node.kind === "setField" && <VarButton node={node} c={c} />}
-          </div>
-        )}
-      </div>
+      </Row>
+      <Row label={t("Days")} wide>
+        <div className="nv-days" title={t("No days picked — every day")}>
+          {WEEKDAYS.map((d, i) => (
+            <button key={d} className={`nv-day${days.includes(d) ? " on" : ""}`}
+              // Clicked, the canvas takes the keys back (WebKit leaves them on the page);
+              // pressed with Space, the focus stays for the next day.
+              onClick={(e) => { c.set(node, "days", days.includes(d) ? days.filter((x) => x !== d) : WEEKDAYS.filter((w) => w === d || days.includes(w))); if (e.detail > 0) c.focusCanvas(); }}>
+              {labels[i]}
+            </button>
+          ))}
+        </div>
+      </Row>
     </>
   );
 }
@@ -364,30 +339,36 @@ function FieldAndValue({ node, c, ops }: { node: GraphNode; c: FieldsContext; op
 /** A count and its unit; with `dayList`, its ▾ lists the usual day counts (the box still
  *  takes any number), as the time fields list times. While the list is open its keys
  *  come first in the box (↑/↓ walk it); closed, ↑/↓ step the number again. */
-function CountRow({ node, param, fallback, unit, c, before, dayList = false }: { node: GraphNode; param: string; fallback: number; unit: (n: number) => string; c: FieldsContext; before?: React.ReactNode; dayList?: boolean }) {
+function Count({ node, param, fallback, unit, c, dayList = false }: { node: GraphNode; param: string; fallback: number; unit: (n: number) => string; c: FieldsContext; dayList?: boolean }) {
   const n = num(node.params[param], fallback);
-  if (dayList) return (
-    <div className="nv-param nv-param--row">
-      {before}
-      <Popover skin="nv" className="nv-combo" icon={<span className="nv-chevron" />} title={t("Pick a number of days")} onDone={c.focusCanvas}
-        list={{ options: dayOptions(unit), value: n, near: nearestDays(n), onPick: (v) => { if (v !== n) c.set(node, param, v); } }}>
-        {(listKey) => <NumberInput value={n} onCommit={(v) => c.set(node, param, v)} onKeyDown={listKey} />}
-      </Popover>
-      <Caption text={unit(n)} />
-    </div>
-  );
+  const set = (v: number) => { if (v !== n) c.set(node, param, v); };
   return (
-    <label className="nv-param nv-param--row">
-      {before}
-      <NumberInput value={n} onCommit={(v) => c.set(node, param, v)} />
-      <span className="nv-param-label">{unit(n)}</span>
-    </label>
+    <div className="nv-count-row">
+      {dayList ? (
+        <Popover skin="nv" className="nv-combo" icon={<span className="nv-chevron" />} title={t("Pick a number of days")} onDone={c.focusCanvas}
+          list={{ options: dayOptions(unit), value: n, near: nearestDays(n), onPick: set }}>
+          {(listKey) => <NumberInput value={n} onCommit={(v) => c.set(node, param, v)} onKeyDown={listKey} />}
+        </Popover>
+      ) : <NumberInput value={n} onCommit={(v) => c.set(node, param, v)} />}
+      <span className="nv-param-unit">{unit(n)}</span>
+    </div>
   );
 }
 
 const days = (n: number) => tp("day|days", n);
 
 export function NodeFields({ node, c }: { node: GraphNode; c: FieldsContext }): React.ReactNode {
+  const p = node.params;
+  const set = (key: string) => (v: string) => c.set(node, key, v);
+  const noMd = (key: string) => strParam(p[key]).replace(/\.md$/i, "");
+  /** The YAML fields a block can name, and the values the one it names has. */
+  const stats = c.fieldStats.get(node.id) ?? [];
+  const fieldRow = (
+    <Row label={t("Field")}>
+      <PathPicker value={strParam(p.field)} options={stats.map((f) => f.key)} allowNew placeholder="status" onChange={set("field")} />
+    </Row>
+  );
+  const values = stats.find((f) => f.key.toLowerCase() === strParam(p.field).trim().toLowerCase())?.values ?? [];
   switch (node.kind) {
     case "saved":
     case "created":
@@ -396,244 +377,232 @@ export function NodeFields({ node, c }: { node: GraphNode; c: FieldsContext }): 
     case "notes":
       return <><Schedule node={node} c={c} /><FolderScope node={node} c={c} /></>;
     case "checked": {
-      const anywhere = node.params.anywhere === true;
+      const anywhere = p.anywhere === true;
       return (
         <>
-          <label className="nv-param nv-param--row nv-check">
+          <label className="nv-param nv-check">
+            <span className="nv-param-label">{t("In any note")}</span>
             <input type="checkbox" checked={anywhere} onChange={() => c.set(node, "anywhere", !anywhere)}
               onClick={(e) => { if (e.detail > 0) c.focusCanvas(); }} />
-            <span className="nv-param-label">{t("In any note")}</span>
           </label>
           {!anywhere && (
-            <label className="nv-param">
-              <span className="nv-param-label">{t("In note")}</span>
-              <PathPicker paths value={strParam(node.params.file).replace(/\.md$/i, "")} options={c.notes} allowNew placeholder={t("note name")} onChange={(v) => c.set(node, "file", v)} />
-            </label>
+            <Row label={t("In note")}>
+              <PathPicker paths value={noMd("file")} options={c.notes} allowNew placeholder={t("note name")} onChange={set("file")} />
+            </Row>
           )}
           {!anywhere && <NameHint node={node} today={(note) => t("Today it's “{note}”", { note })} />}
         </>
       );
     }
     case "field": {
-      const op = (FIELD_OPS as string[]).includes(strParam(node.params.op)) ? (strParam(node.params.op) as FieldOp) : "is";
-      return <FieldAndValue node={node} c={c} ops={<Choice node={{ ...node, params: { ...node.params, op } }} param="op" options={FIELD_OPS.map((o) => [o, opLabel(o)])} c={c} />} />;
+      const op = (FIELD_OPS as string[]).includes(strParam(p.op)) ? (strParam(p.op) as FieldOp) : "is";
+      return (
+        <>
+          {fieldRow}
+          <Row label={t("Condition")}><Choice node={{ ...node, params: { ...p, op } }} param="op" options={FIELD_OPS.map((o) => [o, opLabel(o)])} c={c} /></Row>
+          {op !== "empty" && op !== "notEmpty" && (
+            <Row label={t("Value")}><PathPicker value={strParam(p.value)} options={values} allowNew placeholder="done" onChange={set("value")} /></Row>
+          )}
+        </>
+      );
     }
     case "setField":
       return (
         <>
-          <FieldAndValue node={node} c={c} ops={<Choice node={node} param="op" options={[["set", t("set to")], ["ifEmpty", t("set if empty")], ["clear", t("remove")]]} c={c} />} />
-          <div className="nv-param nv-param--row">
-            <Choice node={node} param="where" options={[["text", t("at the end of the text")], ["yaml", t("in YAML")]]} c={c} />
-          </div>
+          {fieldRow}
+          <Row label={t("Action")}><Choice node={node} param="op" options={[["set", t("set to")], ["ifEmpty", t("set if empty")], ["clear", t("remove")]]} c={c} /></Row>
+          {strParam(p.op) !== "clear" && (
+            <Row label={t("Value")}>
+              <PathPicker value={strParam(p.value)} options={values} allowNew placeholder="{{date}}" onChange={set("value")} />
+              <VarButton node={node} c={c} />
+            </Row>
+          )}
+          <Row label={t("Where to")}><Choice node={node} param="where" options={[["text", t("at the end of the text")], ["yaml", t("in YAML")]]} c={c} /></Row>
           {/* Said all along: a second automation filtering on this field never fired. */}
-          {strParam(node.params.where) !== "yaml" && <div className="nv-hint">{t("Filters, variables and list columns read only YAML — pick “in YAML” for them.")}</div>}
+          {strParam(p.where) !== "yaml" && <div className="nv-hint">{t("Filters, variables and list columns read only YAML — pick “in YAML” for them.")}</div>}
         </>
       );
     case "tag":
       return (
-        <label className="nv-param">
-          <span className="nv-param-label">{t("Tag")}</span>
-          <PathPicker value={strParam(node.params.tag)} options={c.tags} allowNew placeholder="project" onChange={(v) => c.set(node, "tag", v)} />
-        </label>
+        <Row label={t("Tag")}>
+          <PathPicker value={strParam(p.tag)} options={c.tags} allowNew placeholder="project" onChange={set("tag")} />
+        </Row>
       );
     case "tagEdit":
       return (
-        <div className="nv-param nv-param--row">
-          <Choice node={node} param="op" options={[["add", t("add")], ["remove", t("remove")]]} c={c} />
-          <PathPicker value={strParam(node.params.tag)} options={c.tags} allowNew placeholder="project" onChange={(v) => c.set(node, "tag", v)} />
-          <VarButton node={node} c={c} />
-        </div>
+        <>
+          <Row label={t("Action")}><Choice node={node} param="op" options={[["add", t("add")], ["remove", t("remove")]]} c={c} /></Row>
+          <Row label={t("Tag")}>
+            <PathPicker value={strParam(p.tag)} options={c.tags} allowNew placeholder="project" onChange={set("tag")} />
+            <VarButton node={node} c={c} />
+          </Row>
+        </>
       );
     case "text":
       return (
         <>
-          <div className="nv-param nv-param--row">
-            <Choice node={node} param="where" options={[["name", t("name")], ["text", t("text")]]} c={c} />
-            <Choice node={node} param="op" options={[["contains", t("contains")], ["regex", t("matches regex")]]} c={c} />
-          </div>
-          <label className={`nv-param${badPattern(node) ? " nv-param--bad" : ""}`}>
-            <TextParam node={node} param="value" placeholder={strParam(node.params.op) === "regex" ? "^\\d{4}-" : t("text to find")} c={c} />
-          </label>
+          <Row label={t("Look in")}><Choice node={node} param="where" options={[["name", t("name")], ["text", t("text")]]} c={c} /></Row>
+          <Row label={t("Condition")}><Choice node={node} param="op" options={[["contains", t("contains")], ["regex", t("matches regex")]]} c={c} /></Row>
+          <Row label={t("Value")} bad={badPattern(node)}>
+            <TextParam node={node} param="value" placeholder={strParam(p.op) === "regex" ? "^\\d{4}-" : t("text to find")} c={c} />
+          </Row>
         </>
       );
     case "folder":
       return (
-        <label className="nv-param">
-          <span className="nv-param-label">{t("Folder")}</span>
-          <PathPicker paths value={strParam(node.params.folder)} options={c.folders} placeholder={t("e.g. Archive")} onChange={(v) => c.set(node, "folder", v)} />
-        </label>
+        <Row label={t("Folder")}>
+          <PathPicker paths value={strParam(p.folder)} options={c.folders} placeholder={t("e.g. Archive")} onChange={set("folder")} />
+        </Row>
       );
     case "date":
       return (
         <>
-          <div className="nv-param nv-param--row">
-            <Choice node={node} param="which" options={[["changed", t("changed")], ["created", t("created")]]} c={c} />
-            <Choice node={node} param="op" options={[["older", t("more than")], ["newer", t("less than")]]} c={c} />
-          </div>
-          <CountRow node={node} param="days" fallback={30} unit={(n) => tp("day ago|days ago", n)} c={c} dayList />
+          <Row label={t("Date")}><Choice node={node} param="which" options={[["changed", t("changed")], ["created", t("created")]]} c={c} /></Row>
+          <Row label={t("Condition")}><Choice node={node} param="op" options={[["older", t("more than")], ["newer", t("less than")]]} c={c} /></Row>
+          <Row label={t("How many")}><Count node={node} param="days" fallback={30} unit={(n) => tp("day ago|days ago", n)} c={c} dayList /></Row>
         </>
       );
     case "stale":
-      return <CountRow node={node} param="days" fallback={30} unit={days} c={c} dayList />;
+      return <Row label={t("How many")}><Count node={node} param="days" fallback={30} unit={days} c={c} dayList /></Row>;
     case "tasks":
-      return (
-        <div className="nv-param nv-param--row">
-          <Choice node={node} param="op" options={[["allDone", t("all ticked")], ["hasOpen", t("some open")]]} c={c} />
-        </div>
-      );
-    case "orphan":
-      return null;
+      return <Row label={t("Condition")}><Choice node={node} param="op" options={[["allDone", t("all ticked")], ["hasOpen", t("some open")]]} c={c} /></Row>;
     case "words":
       return (
-        <CountRow node={node} param="n" fallback={100} unit={(n) => tp("word|words", n)} c={c}
-          before={<Choice node={node} param="op" options={[["more", t("more than")], ["less", t("fewer than")]]} c={c} />} />
+        <>
+          <Row label={t("Condition")}><Choice node={node} param="op" options={[["more", t("more than")], ["less", t("fewer than")]]} c={c} /></Row>
+          <Row label={t("How many")}><Count node={node} param="n" fallback={100} unit={(n) => tp("word|words", n)} c={c} /></Row>
+        </>
       );
     case "limit": {
-      const byName = strParam(node.params.sort) === "name";
+      const byName = strParam(p.sort) === "name";
       return (
         <>
-          <div className="nv-param nv-param--row nv-param--wrap">
-            <Choice node={node} param="sort" options={[["changed", t("by date changed")], ["created", t("by date created")], ["name", t("by name")]]} c={c} />
-            <Choice node={node} param="order" options={byName ? [["asc", "A → Z"], ["desc", "Z → A"]] : [["desc", t("newest first")], ["asc", t("oldest first")]]} c={c} />
-          </div>
-          <CountRow node={node} param="n" fallback={10} unit={(n) => tp("note|notes", n)} c={c} />
+          <Row label={t("Sort by")}><Choice node={node} param="sort" options={[["changed", t("by date changed")], ["created", t("by date created")], ["name", t("by name")]]} c={c} /></Row>
+          <Row label={t("Order")}><Choice node={node} param="order" options={byName ? [["asc", "A → Z"], ["desc", "Z → A"]] : [["desc", t("newest first")], ["asc", t("oldest first")]]} c={c} /></Row>
+          <Row label={t("How many")}><Count node={node} param="n" fallback={10} unit={(n) => tp("note|notes", n)} c={c} /></Row>
         </>
       );
     }
     case "newNote":
       return (
         <>
-          <label className="nv-param">
-            <span className="nv-param-label">{t("Folder")}</span>
-            <PathPicker paths value={strParam(node.params.folder)} options={c.folders} rootLabel="/" allowNew placeholder={t("vault root")} onChange={(v) => c.set(node, "folder", v)} />
-          </label>
-          <div className="nv-param">
-            <VarsLabel label={t("Note name")} node={node} c={c} />
+          <Row label={t("Folder")}>
+            <PathPicker paths value={strParam(p.folder)} options={c.folders} rootLabel="/" allowNew placeholder={t("vault root")} onChange={set("folder")} />
+          </Row>
+          <Row label={t("Note name")}>
             <TextParam node={node} param="name" placeholder={t("e.g. {{date}}")} c={c} />
-          </div>
-          <label className="nv-param">
-            <span className="nv-param-label">{t("Template")}</span>
-            <PathPicker paths value={strParam(node.params.template).replace(/\.md$/i, "")} options={c.templates} placeholder={t("none — an empty note")} onChange={(v) => c.set(node, "template", v)} />
-          </label>
+            <VarButton node={node} c={c} />
+          </Row>
+          <Row label={t("Template")}>
+            <PathPicker paths value={noMd("template")} options={c.templates} placeholder={t("none — an empty note")} onChange={set("template")} />
+          </Row>
         </>
       );
     case "appendText":
       return (
-        <div className="nv-param">
-          <VarsLabel label={t("Text")} node={node} c={c} />
-          <textarea className="nv-input nv-textarea" rows={3} value={strParam(node.params.text)} spellCheck={false}
+        <Row label={t("Text")} wide>
+          <textarea className="nv-input nv-textarea" rows={5} value={strParam(p.text)} spellCheck={false}
             placeholder={t("e.g. ## Plan for {{date}}")} onChange={(e) => c.set(node, "text", e.target.value)} />
-        </div>
+          <VarButton node={node} c={c} />
+        </Row>
       );
     case "move":
       return (
-        <label className="nv-param">
-          <span className="nv-param-label">{t("Folder")}</span>
-          <PathPicker paths value={strParam(node.params.folder)} options={c.folders} allowNew placeholder={t("e.g. Archive")} onChange={(v) => c.set(node, "folder", v)} />
-        </label>
+        <Row label={t("Folder")}>
+          <PathPicker paths value={strParam(p.folder)} options={c.folders} allowNew placeholder={t("e.g. Archive")} onChange={set("folder")} />
+        </Row>
       );
     case "template":
       return (
-        <label className="nv-param">
-          <span className="nv-param-label">{t("Template")}</span>
-          <PathPicker paths value={strParam(node.params.file).replace(/\.md$/i, "")} options={c.templates} placeholder={t("template name")} onChange={(v) => c.set(node, "file", v)} />
-        </label>
+        <Row label={t("Template")}>
+          <PathPicker paths value={noMd("file")} options={c.templates} placeholder={t("template name")} onChange={set("file")} />
+        </Row>
       );
     case "rename":
       return (
-        <div className="nv-param">
-          <VarsLabel label={t("New name")} node={node} c={c} />
+        <Row label={t("New name")}>
           <TextParam node={node} param="name" placeholder={t("e.g. {{created}} {{name}}")} c={c} />
-        </div>
+          <VarButton node={node} c={c} />
+        </Row>
       );
     case "append":
       return (
         <>
-          <label className="nv-param">
-            <span className="nv-param-label">{t("To note")}</span>
-            <PathPicker paths value={strParam(node.params.file).replace(/\.md$/i, "")} options={c.notes} allowNew placeholder={t("note name")} onChange={(v) => c.set(node, "file", v)} />
-          </label>
+          <Row label={t("To note")}>
+            <PathPicker paths value={noMd("file")} options={c.notes} allowNew placeholder={t("note name")} onChange={set("file")} />
+          </Row>
           <NameHint node={node} today={(note) => t("Today it's “{note}” — each note gets its line once, on the day it first comes", { note })} />
-          <div className="nv-param">
-            <VarsLabel label={t("Line")} node={node} c={c} extra={[["link", t("a link to it")]]} />
+          <Row label={t("Line")}>
             <TextParam node={node} param="line" placeholder="- {{link}} {{date}}" c={c} />
-          </div>
+            <VarButton node={node} c={c} extra={[["link", t("a link to it")]]} />
+          </Row>
         </>
       );
     case "alarm": {
       // Not a time ("9", "25:00"): the reminder falls back to 09:00 — and says so.
-      const bad = scheduleTime(strParam(node.params.time)) === null;
+      const bad = scheduleTime(strParam(p.time)) === null;
       return (
         <>
-          <CountRow node={node} param="days" fallback={1} unit={(n) => tp("day after the run|days after the run", n)} c={c} dayList />
-          <div className="nv-param nv-param--row">
-            <Caption text={t("At")} />
+          <Row label={t("When")}><Count node={node} param="days" fallback={1} unit={(n) => tp("day after the run|days after the run", n)} c={c} dayList /></Row>
+          <Row label={t("Time")}>
             {/* Empty: 09:00, which the boxes show as their placeholder. */}
-            <TimeField skin="nv" value={strParam(node.params.time)} placeholder={["09", "00"]} bad={bad}
+            <TimeField skin="nv" value={strParam(p.time)} placeholder={["09", "00"]} bad={bad}
               title={bad ? t("Time as 09:30 — until then the reminder is set for 09:00") : undefined}
-              onChange={(v) => c.set(node, "time", v)} onDone={c.focusCanvas} />
-          </div>
+              onChange={set("time")} onDone={c.focusCanvas} />
+          </Row>
         </>
       );
     }
     case "list": {
-      const table = strParam(node.params.format) === "table";
-      const columns = strList(node.params.columns);
-      const stats = c.fieldStats.get(node.id) ?? [];
+      const columns = strList(p.columns);
       return (
         <>
-          <label className="nv-param">
-            {/* A note of one's own isn't written over: the list wants a name of its own. */}
-            <span className="nv-param-label">{t("List note")}</span>
-            <PathPicker paths value={strParam(node.params.file).replace(/\.md$/i, "")} options={c.notes} allowNew typedFirst placeholder={t("a name — the block makes it")} onChange={(v) => c.set(node, "file", v)} />
-          </label>
+          {/* A note of one's own isn't written over: the list wants a name of its own. */}
+          <Row label={t("List note")}>
+            <PathPicker paths value={noMd("file")} options={c.notes} allowNew typedFirst placeholder={t("a name — the block makes it")} onChange={set("file")} />
+          </Row>
           <NameHint node={node} today={(note) => t("Today it's “{note}”", { note })} />
-          <label className="nv-param">
-            <span className="nv-param-label">{t("List heading")}</span>
+          <Row label={t("List heading")}>
             <TextParam node={node} param="title" placeholder={t("optional — the list's first line")} c={c} />
-          </label>
-          <div className="nv-param nv-param--row">
-            <Choice node={node} param="format" options={[["checklist", t("checklist")], ["table", t("table")]]} c={c} />
-          </div>
-          {table && (
-            <div className="nv-param">
-              <span className="nv-param-label">{t("Columns")}</span>
-              {columns.length > 0 && (
-                <div className="nv-chips">
-                  {columns.map((f) => (
-                    <span key={f} className="nv-chip" title={`${f}\n${t("Remove")}`} onClick={() => c.set(node, "columns", columns.filter((x) => x !== f))}>
-                      <span className="nv-chip-text">{f}</span> <span className="nv-chip-x">×</span>
-                    </span>
-                  ))}
-                </div>
-              )}
+          </Row>
+          <Row label={t("Format")}><Choice node={node} param="format" options={[["checklist", t("checklist")], ["table", t("table")]]} c={c} /></Row>
+          {strParam(p.format) === "table" && (
+            <Row label={t("Columns")}>
               <PathPicker value="" options={stats.map((s) => s.key).filter((k) => !columns.includes(k))} allowNew placeholder={t("+ field")}
                 onChange={(v) => { if (v && !columns.includes(v)) c.set(node, "columns", [...columns, v]); }} />
-            </div>
+              <Picked items={columns} count={tp("{n} field|{n} fields", columns.length)} onRemove={(f) => c.set(node, "columns", columns.filter((x) => x !== f))} />
+            </Row>
           )}
         </>
       );
     }
-    case "trash":
-      return null;
     case "ai":
       return (
         <>
-          <label className="nv-param">
-            <span className="nv-param-label">{t("What to do")}</span>
-            <textarea className="nv-input nv-textarea" rows={3} value={strParam(node.params.instruction)} spellCheck={false}
+          <Row label={t("What to do")} wide>
+            <textarea className="nv-input nv-textarea" rows={5} value={strParam(p.instruction)} spellCheck={false}
               placeholder={t("e.g. Shorten it to five sentences")} onChange={(e) => c.set(node, "instruction", e.target.value)} />
-          </label>
-          <div className="nv-param nv-param--row">
-            <Choice node={node} param="mode" options={[["below", t("answer below the note")], ["copy", t("answer in a copy")]]} c={c} />
-          </div>
+          </Row>
+          <Row label={t("Answer")}><Choice node={node} param="mode" options={[["below", t("answer below the note")], ["copy", t("answer in a copy")]]} c={c} /></Row>
         </>
       );
+    case "orphan":
+    case "trash":
+      return null;
   }
 }
 
-/** What a block is set to, in one short line — a folded block's bar says it under its
- *  title ("Rating is 7/10", "→ Movies/Ok"); "" when it has nothing to set or it's empty.
+/** The days a schedule runs on, as the interface writes them; [] for every day. */
+const pickedDays = (node: GraphNode): string[] => {
+  const picked = strList(node.params.days);
+  const labels = weekdayLabels();
+  return picked.length < WEEKDAYS.length ? WEEKDAYS.flatMap((d, i) => (picked.includes(d) ? [labels[i]] : [])) : [];
+};
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** What a block is set to, in one short line — its card says it under its title ("Sat ·
+ *  09:00 · 9 exceptions", "→ Movies/Ok"); "" when it has nothing to set or it's empty.
  *  Uses the words of its fields. Pure — see tests. */
 export function nodeSummary(node: GraphNode): string {
   const p = node.params;
@@ -648,9 +617,14 @@ export function nodeSummary(node: GraphNode): string {
     case "command":
     case "notes": {
       const except = strList(p.except).length;
-      // A schedule says when too: "Projects 09:00".
-      const at = node.kind === "notes" ? scheduleTime(s("time")) ?? "" : "";
-      return join(s("folder") || (node.kind === "command" ? "" : "/"), except ? `−${except}` : "", at);
+      // A schedule says when first; the whole vault goes without saying there.
+      const when = node.kind === "notes"
+        ? [pickedDays(node).map(capital).join(", ") || capital(t("every day")), scheduleTime(s("time")) || s("time") || t("when opened")] : [];
+      return [
+        ...when,
+        s("folder") || (when.length ? "" : capital(t("whole vault"))),
+        except ? tp("{n} exception|{n} exceptions", except) : "",
+      ].filter(Boolean).join(" · ");
     }
     case "checked":
       return p.anywhere === true ? t("In any note") : note("file");
@@ -717,9 +691,7 @@ const warn = (text: string) => <span className="nv-warn">{text}</span>;
 function scheduleLine(node: GraphNode): React.ReactNode {
   const time = scheduleTime(strParam(node.params.time));
   if (time === null) return warn(t("Time as 09:30 — until then this schedule doesn't run"));
-  const picked = strList(node.params.days);
-  const labels = weekdayLabels();
-  const days = picked.length && picked.length < WEEKDAYS.length ? WEEKDAYS.flatMap((d, i) => (picked.includes(d) ? [labels[i]] : [])).join(", ") : "";
+  const days = pickedDays(node).join(", ");
   if (!time) return <span>{days ? t("{days}, as soon as Voidless is open", { days }) : t("Once a day, as soon as Voidless is open")}</span>;
   return (
     <span title={t("Closed at that time, Voidless runs it when it opens later that day.")}>
@@ -755,6 +727,17 @@ export function NodeFooter({ node, c, unlinked = false }: { node: GraphNode; c: 
       {unlinked && <span className="nv-dim">{t("Not connected — drag a link here from another block's dot")}</span>}
     </>
   );
+}
+
+/** The warnings among what a block says at its foot, as text: its card on the canvas has
+ *  room for a mark and the first one only. */
+export function nodeWarns(node: GraphNode, c: FieldsContext, unlinked = false): string[] {
+  const walk = (at: React.ReactNode): string[] => React.Children.toArray(at).flatMap((el) => {
+    if (!React.isValidElement<{ className?: string; children?: React.ReactNode }>(el)) return [];
+    const { className, children } = el.props;
+    return className === "nv-warn" ? [React.Children.toArray(children).join("")] : walk(children);
+  });
+  return walk(NodeFooter({ node, c, unlinked }));
 }
 
 /** The texts of a block that take variables. */

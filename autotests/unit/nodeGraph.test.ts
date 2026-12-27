@@ -19,7 +19,6 @@ import {
   pasteNodes,
   changedBetween,
   withoutTrash,
-  foldNodes,
   upgradeNode,
   upgradeNodes,
   KIND_ORDER,
@@ -380,28 +379,11 @@ describe("changedBetween — what an undo shows", () => {
   });
 });
 
-describe("folding blocks into bars", () => {
-  const graph = () => {
-    let g = emptyGraph();
-    const a = addNode(g, "saved", 0, 0); g = a.graph;
-    const b = addNode(g, "field", 300, 0); g = b.graph;
-    return { g, a: a.id, b: b.id };
-  };
-  it("foldNodes folds and unfolds, the same graph when nothing changes", () => {
-    const { g, a, b } = graph();
-    const folded = foldNodes(g, [a], true);
-    expect(folded.nodes.find((n) => n.id === a)?.collapsed).toBe(true);
-    expect(folded.nodes.find((n) => n.id === b)?.collapsed).toBeUndefined();
-    expect(foldNodes(folded, [a], true)).toBe(folded);
-    const open = foldNodes(folded, [a, b], false);
-    expect(open.nodes.every((n) => !("collapsed" in n))).toBe(true);
-    expect(foldNodes(g, ["n99"], true)).toBe(g);
-  });
-  it("the file keeps a fold, and nothing for an open block", () => {
-    const { g, a } = graph();
-    const text = serializeGraph(foldNodes(g, [a], true));
-    expect(text).toContain('"collapsed": true');
-    expect(parseGraph(text).nodes.find((n) => n.id === a)?.collapsed).toBe(true);
+describe("a block folded by an older version", () => {
+  it("the file keeps the fold as it was, and nothing for an open block", () => {
+    const g = addNode(emptyGraph(), "saved", 0, 0).graph;
+    const text = serializeGraph({ ...g, nodes: g.nodes.map((n) => ({ ...n, collapsed: true as const })) });
+    expect(serializeGraph(parseGraph(text))).toBe(text);
     expect(serializeGraph(g)).not.toContain("collapsed");
   });
   it("only true is a fold in a file: anything else is an open block", () => {

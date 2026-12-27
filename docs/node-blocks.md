@@ -38,7 +38,7 @@ Every automation answers three questions: **When?** → **Which notes?** → **W
 Good to know:
 
 - **Date** goes after **On schedule**: a note that was just saved is always changed today. An old **Untouched** block does what **Date** set to “changed” does — **replace** at its foot makes it one.
-- Orange on a card means it won't work this way — the card says why. Links that can't work aren't drawn at all.
+- Orange on a card means it won't work this way — hover it, or click it and see its settings, to read why. Links that can't work aren't drawn at all.
 - Not sure where to start? **Examples** on the canvas has five ready automations — take one and change the folders. The same sheet is behind **?** on the canvas.
 
 ## 01 The shape of every automation
@@ -62,7 +62,7 @@ The smallest automation is a source linked straight to an action. A filter only 
 - **Building a chain fast:** select a block, then click the next one in the palette — it comes in after it, already linked. Or let a link go on the empty canvas: a short list of the blocks that take it opens there — type, Enter, and the block comes in linked. `/` or a double click on the canvas opens it with every block.
 - **Like any canvas:** right-click a block, a link or the canvas for its commands; `⌘C` / `⌘X` / `⌘V` / `⌘D` copy, cut, paste and duplicate blocks with the links between them (into another automation too); the arrows nudge the selected blocks; `⌘Z` selects what came back.
 - **Getting around:** drag on the empty canvas to select; two fingers, the middle button or Space + drag move the view; `⇧1` fits all blocks on screen, `⇧2` the selected ones.
-- **Folding:** too many blocks? A double click on a block's title (or its ▾) folds it into a bar that says what it's set to — links stay; the right-click menu folds all the selected ones.
+- **Settings:** click a block (or press Enter on a selected one) and its settings open on the right, one to a row; the block itself sums them up in a line. Esc closes them.
 
 ## 03 When it runs
 

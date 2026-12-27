@@ -1,4 +1,4 @@
-// Fields of the cards on a .node canvas: a path with suggestions (folders or notes,
+// Fields of a .node block's settings (NodePanel): a path with suggestions (folders or notes,
 // matched like ⌘O) and a count.
 
 import React from "react";
@@ -33,49 +33,34 @@ type Suggestion = { value: string; isNew: boolean };
  *  went nowhere until the grid was clicked. */
 export const CanvasFocus = React.createContext<(() => void) | null>(null);
 
-/** The canvas's zoom — a field's list is drawn at screen size whatever it is. */
-export const CanvasZoom = React.createContext(1);
-
 /**
- * A field's list (suggestions, a dropdown's options), kept readable and on the canvas:
- * scaled back to screen size (at 40% its items were 5px), opened upwards where there's
- * no room below, pulled left at the right edge, never taller than the room it has.
- * Measured after every render while open — before the paint, so it never flickers.
+ * A field's list (suggestions, a dropdown's options), kept inside the settings panel, which
+ * scrolls and would cut it: opened upwards where there's no room below, pulled left at the
+ * right edge, never taller than the room it has. Measured after every render while open —
+ * before the paint, so it never flickers.
  */
 export function useFitPopup(ref: React.RefObject<HTMLElement | null>, open: boolean) {
-  const zoom = React.useContext(CanvasZoom);
   React.useLayoutEffect(() => {
     const el = ref.current;
     const anchor = el?.parentElement;
-    const canvas = el?.closest(".nv-canvas");
-    if (!open || !el || !anchor || !canvas) return;
+    const panel = el?.closest(".nv-props-body");
+    if (!open || !el || !anchor || !panel) return;
     // Measured afresh, the list is briefly as tall as CSS lets it — its scroll is kept
     // (a hover re-renders: a list scrolled down jumped under the pointer).
     const scrolled = el.scrollTop;
     el.classList.remove("nv-suggest--up", "nv-suggest--left", "nv-suggest--start");
     el.style.maxHeight = "";
-    el.style.transform = "";
-    const a = anchor.getBoundingClientRect();
-    // A list that hangs from its anchor's right edge (the "{ }" of the variables) grows
-    // from there when scaled.
-    const r0 = el.getBoundingClientRect();
-    const fromRight = r0.left < a.left - 2 && Math.abs(r0.right - a.right) < 2;
-    el.style.transformOrigin = `${fromRight ? "100%" : "0"} 0`;
-    el.style.transform = zoom === 1 ? "" : `scale(${1 / zoom})`;
-    const r = el.getBoundingClientRect();
-    const c = canvas.getBoundingClientRect();
+    const a = anchor.getBoundingClientRect(), r = el.getBoundingClientRect(), c = panel.getBoundingClientRect();
+    // A list that hangs from its anchor's right edge (the "{ }" of the variables).
+    const fromRight = r.left < a.left - 2 && Math.abs(r.right - a.right) < 2;
     const below = c.bottom - a.bottom - 6, above = a.top - c.top - 6;
     const up = r.height > below && above > below;
-    const left = !fromRight && r.right > c.right - 6 && a.right - r.width >= c.left;
-    // Hanging from the right but cut by the canvas's left edge: it hangs from the left.
-    const start = fromRight && r.left < c.left + 6 && a.left + r.width <= c.right;
     if (up) el.classList.add("nv-suggest--up");
-    if (left) el.classList.add("nv-suggest--left");
-    if (start) el.classList.add("nv-suggest--start");
-    el.style.transformOrigin = `${(left || fromRight) && !start ? "100%" : "0"} ${up ? "100%" : "0"}`;
-    // The room it has, in its own (screen-sized) pixels.
-    const room = (up ? above : below) / cssZoomFactor();
-    if (r.height / cssZoomFactor() > room) el.style.maxHeight = `${Math.max(72, room)}px`;
+    if (!fromRight && r.right > c.right - 6 && a.right - r.width >= c.left) el.classList.add("nv-suggest--left");
+    // Hanging from the right but cut by the panel's left edge: it hangs from the left.
+    if (fromRight && r.left < c.left + 6 && a.left + r.width <= c.right) el.classList.add("nv-suggest--start");
+    const room = up ? above : below;
+    if (r.height > room) el.style.maxHeight = `${Math.max(72, room / cssZoomFactor())}px`;
     el.scrollTop = scrolled;
   });
 }

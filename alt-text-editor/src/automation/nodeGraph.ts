@@ -24,8 +24,8 @@ export interface GraphNode {
   x: number;
   y: number;
   params: Record<string, ParamValue>;
-  /** Folded on the canvas into a bar: its head, its dots and a line of what it's set to.
-   *  How it looks only — no part of what the graph does (graphBehaviour, its approval). */
+  /** Folded into a bar by an older version — every card is that small now. Kept in the
+   *  file as it was; no part of what the graph does (graphBehaviour, its approval). */
   collapsed?: true;
 }
 
@@ -511,10 +511,10 @@ export function topoOrder(graph: NodeGraph): GraphNode[] {
 export function routingExample(): NodeGraph {
   let g = emptyGraph();
   const src = addNode(g, "saved", 40, 80); g = src.graph;
-  const filter = addNode(g, "field", 330, 80); g = filter.graph;
+  const filter = addNode(g, "field", 300, 80); g = filter.graph;
   g = setParam(g, filter.id, "field", "status");
   g = setParam(g, filter.id, "value", "done");
-  const move = addNode(g, "move", 620, 60); g = move.graph;
+  const move = addNode(g, "move", 560, 80); g = move.graph;
   g = connect(g, src.id, "out", filter.id) ?? g;
   g = connect(g, filter.id, "yes", move.id) ?? g;
   return g;
@@ -525,13 +525,13 @@ export function routingExample(): NodeGraph {
 export function reviewExample(listFile: string, title: string): NodeGraph {
   let g = emptyGraph();
   const src = addNode(g, "notes", 40, 60); g = src.graph;
-  const stale = addNode(g, "date", 330, 60); g = stale.graph;
-  const list = addNode(g, "list", 620, 40); g = list.graph;
+  const stale = addNode(g, "date", 300, 60); g = stale.graph;
+  const list = addNode(g, "list", 560, 60); g = list.graph;
   g = setParam(g, list.id, "file", listFile);
   g = setParam(g, list.id, "title", title);
-  const ticked = addNode(g, "checked", 40, 300); g = ticked.graph;
+  const ticked = addNode(g, "checked", 40, 180); g = ticked.graph;
   g = setParam(g, ticked.id, "file", listFile);
-  const move = addNode(g, "move", 330, 300); g = move.graph;
+  const move = addNode(g, "move", 300, 180); g = move.graph;
   g = connect(g, src.id, "out", stale.id) ?? g;
   g = connect(g, stale.id, "yes", list.id) ?? g;
   g = connect(g, ticked.id, "out", move.id) ?? g;
@@ -543,7 +543,7 @@ export function reviewExample(listFile: string, title: string): NodeGraph {
 export function inboxExample(): NodeGraph {
   let g = emptyGraph();
   const src = addNode(g, "created", 40, 80); g = src.graph;
-  const set = addNode(g, "setField", 330, 80); g = set.graph;
+  const set = addNode(g, "setField", 300, 80); g = set.graph;
   g = setParam(g, set.id, "value", "inbox");
   // A new note is judged on every save of its first day: a status changed by hand stays.
   g = setParam(g, set.id, "op", "ifEmpty");
@@ -556,10 +556,10 @@ export function inboxExample(): NodeGraph {
 export function doneLogExample(): NodeGraph {
   let g = emptyGraph();
   const src = addNode(g, "saved", 40, 80); g = src.graph;
-  const filter = addNode(g, "field", 330, 80); g = filter.graph;
+  const filter = addNode(g, "field", 300, 80); g = filter.graph;
   g = setParam(g, filter.id, "field", "status");
   g = setParam(g, filter.id, "value", "done");
-  const log = addNode(g, "append", 620, 60); g = log.graph;
+  const log = addNode(g, "append", 560, 80); g = log.graph;
   g = connect(g, src.id, "out", filter.id) ?? g;
   g = connect(g, filter.id, "yes", log.id) ?? g;
   return g;
@@ -570,8 +570,8 @@ export function doneLogExample(): NodeGraph {
 export function dailyExample(): NodeGraph {
   let g = emptyGraph();
   const src = addNode(g, "notes", 40, 80); g = setParam(src.graph, src.id, "time", "09:00");
-  const make = addNode(g, "newNote", 330, 80); g = make.graph;
-  const fill = addNode(g, "appendText", 620, 80); g = setParam(fill.graph, fill.id, "text", "- [ ] ");
+  const make = addNode(g, "newNote", 300, 80); g = make.graph;
+  const fill = addNode(g, "appendText", 560, 80); g = setParam(fill.graph, fill.id, "text", "- [ ] ");
   g = connect(g, src.id, "out", make.id) ?? g;
   g = connect(g, make.id, "out", fill.id) ?? g;
   return g;
@@ -592,22 +592,6 @@ export interface NodeClip { nodes: GraphNode[]; links: GraphLink[] }
 const cloneParams = (p: Record<string, ParamValue>) =>
   Object.fromEntries(Object.entries(p).map(([k, v]) => [k, Array.isArray(v) ? [...v] : v]));
 
-/** The nodes `ids` with the links among them — a link to a card left behind isn't taken. */
-/** `graph` with the blocks `ids` folded into bars (`fold`) or unfolded — the same graph
- *  when none changes. Only how they look: what the graph does stays. Pure — see tests. */
-export function foldNodes(graph: NodeGraph, ids: readonly string[], fold: boolean): NodeGraph {
-  const want = new Set(ids);
-  let changed = false;
-  const nodes = graph.nodes.map((n) => {
-    if (!want.has(n.id) || (n.collapsed === true) === fold) return n;
-    changed = true;
-    if (fold) return { ...n, collapsed: true as const };
-    const { collapsed: _folded, ...open } = n;
-    return open;
-  });
-  return changed ? { ...graph, nodes } : graph;
-}
-
 /** A block of a kind kept only for old files (NODE_KINDS' hidden) as the block that does
  *  it now — the same id, place, fold and links (the ports are the same): "Untouched" N
  *  days is "Date": changed, more than N days ago. Any other block as it is. Pure — see tests. */
@@ -627,6 +611,7 @@ export function upgradeNodes(graph: NodeGraph, ids: readonly string[]): NodeGrap
   return changed ? { ...graph, nodes } : graph;
 }
 
+/** The nodes `ids` with the links among them — a link to a card left behind isn't taken. */
 export function copyNodes(graph: NodeGraph, ids: readonly string[]): NodeClip | null {
   const nodes = graph.nodes.filter((n) => ids.includes(n.id)).map((n) => ({ ...n, params: cloneParams(n.params) }));
   if (!nodes.length) return null;

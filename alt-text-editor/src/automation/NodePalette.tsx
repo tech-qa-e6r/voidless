@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { matchScore } from "../fuzzyMatch";
 import { toCssPx } from "../uiZoom";
 import { KIND_ORDER, NODE_KINDS, type NodeKind } from "./nodeGraph";
+import { KindIcon } from "./KindIcon";
 import { categoryHint, categoryTitle, kindHint, kindTitle } from "./nodeLabels";
 
 /** A block being dragged out of the palette (`moved` once it left its spot). */
@@ -93,27 +94,29 @@ export function NodePalette({ viewRef, onDrop }: NodePaletteProps) {
         onContextMenu={(e) => e.preventDefault()}
       >
         {(["source", "filter", "action"] as const).map((cat) => (
-          <div key={cat} className={`nv-pal-group nv-pal-group--${cat}`}>
+          <div key={cat} className={`nv-pal-group nv-cat--${cat}`}>
             <div className="nv-pal-title" onMouseEnter={(e) => showTip(e, categoryHint(cat))} onMouseLeave={() => setTip(null)}>
               {categoryTitle(cat)}
             </div>
             {KIND_ORDER.filter((k) => NODE_KINDS[k].category === cat).map((k) => (
               <div
                 key={k}
-                className={`nv-pal-item nv-pal-item--${cat}`}
+                className="nv-pal-item"
                 onPointerDown={(e) => onDown(e, k)}
                 onMouseEnter={(e) => showTip(e, kindHint(k))}
                 onMouseLeave={() => setTip(null)}
               >
-                {kindTitle(k)}
+                <KindIcon kind={k} />
+                <span className="nv-pal-name">{kindTitle(k)}</span>
               </div>
             ))}
           </div>
         ))}
       </aside>
       {drag?.moved && (
-        <div className={`nv-pal-item nv-pal-item--${NODE_KINDS[drag.kind].category} nv-pal-ghost`} data-esc="" style={{ left: drag.x, top: drag.y }}>
-          {kindTitle(drag.kind)}
+        <div className="nv-pal-item nv-pal-ghost" data-esc="" style={{ left: drag.x, top: drag.y }}>
+          <KindIcon kind={drag.kind} />
+          <span className="nv-pal-name">{kindTitle(drag.kind)}</span>
         </div>
       )}
       {tip && <div className="nv-tip" style={{ left: tip.x, top: tip.y, transform: tip.up ? "translate(-100%, -100%)" : "translateX(-100%)" }}>{tip.text}</div>}
@@ -136,8 +139,8 @@ interface BlockSearchProps {
   onClose: () => void;
 }
 
-/** A warning's first part for a row of the list ("… — use On schedule" → "…"); the whole is its tooltip. */
-const gist = (text: string) => text.split(" — ")[0].replace(/[,;:]\s*$/, "");
+/** A warning's first part, for a row of the list or a card ("… — use On schedule" → "…"); the whole is its tooltip. */
+export const gist = (text: string) => text.split(" — ")[0].replace(/[,;:]\s*$/, "");
 
 /** The row ↑ / ↓ go to from row `from` of `count`, `step` at a time round the list, past
  *  the rows that are `off`; `from` itself when no other can be picked. */
@@ -233,14 +236,17 @@ export function BlockSearch({ x, y, kinds, marks, onPick, onClose }: BlockSearch
             <React.Fragment key={k}>
               {head && <div className="nv-search-cat">{categoryTitle(cat)}</div>}
               <div
-                className={`nv-suggest-item nv-search-item nv-pal-item--${cat}${i === at ? " on" : ""}${off(k) ? " nv-search-item--off" : mark?.warn ? " nv-search-item--warn" : ""}`}
+                className={`nv-suggest-item nv-search-item${i === at ? " on" : ""}${off(k) ? " nv-search-item--off" : mark?.warn ? " nv-search-item--warn" : ""}`}
                 title={why || kindHint(k)}
                 aria-disabled={off(k) || undefined}
                 onMouseEnter={() => { if (!off(k)) setHi(i); }}
                 onMouseDown={(e) => { e.preventDefault(); if (!off(k)) onPick(k); }}
               >
-                {kindTitle(k)}
-                {why && <span className="nv-search-why">{gist(why)}</span>}
+                <KindIcon kind={k} />
+                <span className="nv-search-name">
+                  {kindTitle(k)}
+                  {why && <span className="nv-search-why">{gist(why)}</span>}
+                </span>
               </div>
             </React.Fragment>
           );

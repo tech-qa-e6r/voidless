@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { checkGraph } from "../../alt-text-editor/src/ai/graphCheck";
 import { NodeFields, type FieldsContext } from "../../alt-text-editor/src/automation/NodeFields";
-import { NODE_W, estimatedHeight } from "../../alt-text-editor/src/automation/nodeGeometry";
+import { NODE_H, NODE_W } from "../../alt-text-editor/src/automation/nodeGeometry";
 import {
   KIND_ORDER, NODE_KINDS, PARAM_CHOICES, connect, dailyExample, doneLogExample, inboxExample, parseGraph, removeNode, reviewExample, routingExample,
   serializeGraph, setParam, type GraphNode, type NodeGraph, type NodeKind,
@@ -223,7 +223,7 @@ describe("[crit] a change of an automation that is there", () => {
 
 describe("where the blocks are put", () => {
   const overlap = (a: GraphNode, b: GraphNode) =>
-    Math.abs(a.x - b.x) < NODE_W && a.y < b.y + estimatedHeight(b.kind) && b.y < a.y + estimatedHeight(a.kind);
+    Math.abs(a.x - b.x) < NODE_W && Math.abs(a.y - b.y) < NODE_H;
   const clashes = (nodes: GraphNode[], among = nodes) => nodes.flatMap((a, i) => among.filter((b, j) => (among === nodes ? j > i : true) && a !== b && overlap(a, b)).map((b) => `${a.id} on ${b.id}`));
 
   it("no two on one another, each to the right of what feeds it", () => {

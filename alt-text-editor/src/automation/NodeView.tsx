@@ -12,7 +12,6 @@ import {
   connect,
   copyNodes,
   disconnect,
-  foldNodes,
   isConflictCopy,
   moveNode,
   pasteNodes,
@@ -34,16 +33,18 @@ import {
   type PortName,
 } from "./nodeGraph";
 import {
-  BAR_H, GRID, HEAD_H, HOME_VIEW, NODE_W, ROW_H,
-  curve, estimatedHeight, fitView as fitNodes, freeSpot as freeSpotFor, midpoint, nodesInBox, portPoint, revealView, snap, zoomAround,
+  GRID, HOME_VIEW, NODE_H, NODE_W,
+  curve, fitView as fitNodes, freeSpot, midpoint, nodesInBox, portPoint, revealView, snap, zoomAround,
 } from "./nodeGeometry";
 import { kindHint, kindTitle, onThisOs, portLabel } from "./nodeLabels";
-import { CanvasFocus, CanvasZoom } from "./PathPicker";
-import { NodeFields, NodeFooter, names, nodeSummary, type FieldsContext } from "./NodeFields";
+import { CanvasFocus } from "./PathPicker";
+import { names, nodeSummary, nodeWarns, type FieldsContext } from "./NodeFields";
+import { NodePanel } from "./NodePanel";
+import { KindIcon } from "./KindIcon";
 import { NodeReport } from "./NodeReport";
 import { NodeCheatSheet } from "./NodeCheatSheet";
 import { runSummary } from "./useAutomations";
-import { BlockSearch, NodePalette } from "./NodePalette";
+import { BlockSearch, NodePalette, gist } from "./NodePalette";
 import { useGraphHistory } from "./useGraphHistory";
 import { allCardWarnings, linkMarks, refusalReason, saveFedNodes } from "./nodeWarnings";
 import { showToast } from "../toast";
@@ -55,9 +56,10 @@ import { vaultFileContents } from "../vaultFiles";
 import type { AutomationLogEntry } from "./useAutomations";
 
 // Canvas of a .node file: nodes are cards on a pannable, zoomable grid; links are
-// curves from an output port (right edge) to a node's input (left edge). Where things
-// sit is nodeGeometry.ts; the palette, the fields and the undo history have files of
-// their own.
+// curves from an output port (right edge) to a node's input (left edge). A card says what
+// its block is set to in a line; the settings are in the panel on the right (NodePanel).
+// Where things sit is nodeGeometry.ts; the palette, the fields and the undo history have
+// files of their own.
 
 // The links' SVG reaches this far round the origin: hit-testing a curve drawn outside
 // an SVG's own box (overflow: visible) isn't something every engine does.
@@ -71,10 +73,6 @@ const isTyping = (el: EventTarget | null) =>
 /** A field with its own ⌘Z (a select has none — the canvas's undo goes through it). */
 const isTextField = (el: EventTarget | null) =>
   el instanceof HTMLElement && !!el.closest("input:not([type=checkbox]), textarea");
-/** Something in a card a press is for (a field, a button, a port) — elsewhere in the card
- *  a press picks it up to drag, as anywhere on a card in Figma. */
-const isControl = (el: EventTarget | null) =>
-  el instanceof Element && !!el.closest("input, textarea, select, button, label, a, .nv-choice, .nv-picker, .nv-pop-anchor, .nv-chip, .nv-port, .nv-days, .nv-suggest, .nv-param-label--click");
 /** One notch of a mouse wheel with ⌘/Ctrl, and one press of ⌘+ / ⌘−. */
 const ZOOM_STEP = 1.2;
 const IS_MAC = typeof navigator !== "undefined" && navigator.platform.toUpperCase().includes("MAC");
@@ -149,16 +147,18 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
   const spaceRef = React.useRef(false);
   const [panning, setPanning] = React.useState(false);
   const [showZoomMenu, setShowZoomMenu] = React.useState(false);
-  /** Card heights while a selection box is drawn. */
-  const boxHeightsRef = React.useRef<ReadonlyMap<string, number>>(new Map());
+  /** The settings panel, for the one selected card: a click on a card opens it, a drag
+   *  doesn't; open, it follows the selection and goes with it. */
+  const [panelOpen, setPanelOpen] = React.useState(false);
+  React.useEffect(() => { if (!selNodes.length) setPanelOpen(false); }, [selNodes]);
+  /** The panel's first empty field gets the caret once it's drawn (Enter, an example). */
+  const wantFieldRef = React.useRef(false);
   // The blocks an example just put in: the first one still missing a field gets the caret.
   const exampleNodesRef = React.useRef<Set<string> | null>(null);
-  /** Cards to bring on screen once drawn (an undo, a paste, Tab into a card). */
+  /** Cards to bring on screen once drawn (an undo, a paste). */
   const [reveal, setReveal] = React.useState<{ ids: string[] } | null>(null);
   const showCards = (ids: string[]) => { if (ids.length) setReveal({ ids }); };
-  /** When Tab was last pressed: a field it reaches brings its card on screen. Not a time
-   *  since the last click — focus coming back to the window (or after ⌘P) re-sends focus,
-   *  and the view jumped back to the card being typed in. */
+  /** When Tab was last pressed (tabFocusRef below). */
   const tabAtRef = React.useRef(0);
   /** What Tab last brought the focus to: Space presses it (a day, a tick box). A button
    *  clicked keeps Space for panning — Blink calls it :focus-visible once a key is down. */
@@ -283,7 +283,7 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
   const viewRef = React.useRef(view);
   viewRef.current = view;
   const panRef = React.useRef<{ sx: number; sy: number; vx: number; vy: number } | null>(null);
-  /** Cards being dragged by a head: where each started, where the pointer started.
+  /** Cards being dragged: where each started, where the pointer started.
    *  `only`: a click (no move) on one of several selected cards selects just it. */
   const nodeDragRef = React.useRef<{
     from: Map<string, { x: number; y: number }>; sx: number; sy: number; cx: number; cy: number; moved: boolean; only: string | null;
@@ -392,12 +392,9 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     const el = canvasRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
-      // A text box being typed in scrolls itself; a field the pointer merely passes over
-      // doesn't stop the canvas panning under it.
-      if (!(e.ctrlKey || e.metaKey) && e.target instanceof HTMLTextAreaElement && e.target === document.activeElement) return;
-      // A field's suggestions scroll themselves (React's stopPropagation can't help:
-      // this native listener runs first).
-      if (!(e.ctrlKey || e.metaKey) && e.target instanceof Element && e.target.closest(".nv-suggest, .nv-search-list")) return;
+      // The block search's list scrolls itself (React's stopPropagation can't help: this
+      // native listener runs first).
+      if (!(e.ctrlKey || e.metaKey) && e.target instanceof Element && e.target.closest(".nv-search-list")) return;
       // So does the how-to sheet on a canvas too small for it.
       const sheet = e.target instanceof Element ? e.target.closest(".nv-sheet") : null;
       if (!(e.ctrlKey || e.metaKey) && sheet && sheet.scrollHeight > sheet.clientHeight) return;
@@ -422,20 +419,13 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
   }, [graph === null]);
 
 
-  /** Card heights as drawn — a card is as tall as its fields. */
-  const cardHeights = () => {
-    const heights = new Map<string, number>();
-    canvasRef.current?.querySelectorAll<HTMLElement>("[data-node-id]").forEach((el) => heights.set(el.dataset.nodeId ?? "", el.offsetHeight));
-    return heights;
-  };
-
   /** Every node on screen — or only `ids` (⇧2: the selection). */
   const fitView = (ids?: string[]) => {
     const canvas = canvasRef.current;
     const g = graphRef.current;
     if (!canvas || !g) return;
     const nodes = ids?.length ? g.nodes.filter((n) => ids.includes(n.id)) : g.nodes;
-    setView(fitNodes(nodes, cardHeights(), canvas.clientWidth, canvas.clientHeight));
+    setView(fitNodes(nodes, canvas.clientWidth, canvas.clientHeight));
   };
   /** ⌘+ / ⌘− / ⌘0: round the middle of what's on screen. */
   const zoomStep = (to: number | "in" | "out") => {
@@ -454,21 +444,34 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     // that field gets the caret — as Shortcuts asks for what a template is missing.
     const fresh = exampleNodesRef.current;
     exampleNodesRef.current = null;
-    if (!fresh) return;
-    const card = graph.nodes.filter((n) => fresh.has(n.id))
-      .map((n) => canvasRef.current?.querySelector<HTMLElement>(`[data-node-id="${n.id}"]`))
-      .find((el) => el?.querySelector(".nv-node-foot .nv-warn, .nv-input--bad"));
-    if (!card) return;
-    selectNodes([card.dataset.nodeId!]);
-    const fields = [...card.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input.nv-input, textarea.nv-input")];
+    const waiting = fresh && graph.nodes.find((n) => fresh.has(n.id) && canvasRef.current?.querySelector(`[data-node-id="${n.id}"].nv-node--warn`));
+    if (waiting) openSettings(waiting.id);
+  });
+
+  const openNode = panelOpen && selNodes.length === 1 ? graph?.nodes.find((n) => n.id === selNodes[0]) : undefined;
+  /** The settings of block `id`, the caret in the first field still empty. */
+  const openSettings = (id: string) => { selectNodes([id]); setPanelOpen(true); wantFieldRef.current = true; };
+  React.useLayoutEffect(() => {
+    if (!wantFieldRef.current || !openNode) return;
+    wantFieldRef.current = false;
+    const fields = [...rootRef.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(".nv-props input.nv-input, .nv-props textarea") ?? []];
     (fields.find((f) => !f.value) ?? fields[0])?.focus({ preventScroll: true });
   });
+  // The panel takes a strip off the canvas's right: a card that was under it is moved out,
+  // no further than it takes — the rest of the time the canvas stays where it is.
+  React.useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !openNode || nodeDragRef.current) return;
+    const v = viewRef.current;
+    const over = (openNode.x + NODE_W) * v.zoom + v.x + 16 - canvas.clientWidth;
+    if (over > 0) setView({ ...v, x: v.x - over });
+  }, [openNode?.id]);
 
   React.useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const g = graphRef.current;
     if (!reveal || !canvas || !g) return;
-    const next = revealView(viewRef.current, g.nodes.filter((n) => reveal.ids.includes(n.id)), cardHeights(), canvas.clientWidth, canvas.clientHeight);
+    const next = revealView(viewRef.current, g.nodes.filter((n) => reveal.ids.includes(n.id)), canvas.clientWidth, canvas.clientHeight);
     if (next) setView(next);
   }, [reveal]);
 
@@ -492,7 +495,7 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     return { x: (toCssPx(clientX - r.left) - v.x) / v.zoom, y: (toCssPx(clientY - r.top) - v.y) / v.zoom };
   };
 
-  /** A new node of `kind` with its head at (wx, wy) — linked from `after`'s port when
+  /** A new node of `kind` with its corner at (wx, wy) — linked from `after`'s port when
    *  given, in the same undo step. */
   const placeNode = (kind: NodeKind, wx: number, wy: number, after?: { from: string; port: PortName }) => {
     const made = addNode(graphRef.current ?? graph, kind, snap(wx), snap(wy));
@@ -502,12 +505,9 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     if (why) showToast(why, "info");
     commit(linked ?? made.graph);
     selectNodes([made.id]);
+    setPanelOpen(true);
     focusCanvas();
   };
-
-  /** A free spot near (x, y) for a new card of `kind`. */
-  const freeSpot = (kind: NodeKind, x: number, y: number) =>
-    freeSpotFor((graphRef.current ?? graph).nodes, cardHeights(), x, y, estimatedHeight(kind));
 
   /** A block let go from the palette: under the pointer, or (a click) in the middle of
    *  what's on screen, a step aside for each node already there. */
@@ -528,14 +528,14 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
       const fits = !!after && !!connect(trial.graph, after.from, after.port, trial.id);
       const prev = after && fits ? sel : graph.nodes[graph.nodes.length - 1];
       const w = toWorld(c.left + c.width / 2, c.top + c.height / 2);
-      const spot = prev ? freeSpot(kind, prev.x + NODE_W + 60, prev.y) : { x: w.x - NODE_W / 2, y: w.y - HEAD_H };
+      const spot = prev ? freeSpot(graph.nodes, prev.x + NODE_W + 60, prev.y) : { x: w.x - NODE_W / 2, y: w.y - NODE_H / 2 };
       const { x, y } = spot;
       placeNode(kind, x, y, after);
       // Off screen: the view moves to it.
       const v = viewRef.current;
       const sx = x * v.zoom + v.x, sy = y * v.zoom + v.y;
       const cw = canvasRef.current.clientWidth, ch = canvasRef.current.clientHeight;
-      if (sx < 0 || sy < 0 || sx + NODE_W * v.zoom > cw || sy + HEAD_H * 4 * v.zoom > ch) {
+      if (sx < 0 || sy < 0 || sx + NODE_W * v.zoom > cw || sy + NODE_H * v.zoom > ch) {
         setView({ ...v, x: v.x + (cw - NODE_W * v.zoom) / 2 - sx, y: v.y + ch / 3 - sy });
       }
       return;
@@ -545,7 +545,7 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     // inside it, the card's left side (its input) was cut off.
     const w = toWorld(at.clientX, at.clientY);
     const min = toWorld(c.left + 12, c.top + 8);
-    placeNode(kind, Math.max(min.x, w.x - NODE_W / 2), Math.max(min.y, w.y - HEAD_H / 2));
+    placeNode(kind, Math.max(min.x, w.x - NODE_W / 2), Math.max(min.y, w.y - NODE_H / 2));
   };
 
   /** The block search at a client point — for a link let go there, `from` is its port. */
@@ -561,16 +561,8 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     if (!search) return;
     const { wx, wy, from } = search;
     setSearch(null);
-    const spec = NODE_KINDS[kind];
-    if (from && spec.input) placeNode(kind, wx, wy - (HEAD_H + ROW_H * spec.outputs.length + ROW_H / 2), from);
-    else placeNode(kind, wx - NODE_W / 2, wy - HEAD_H / 2);
-  };
-
-  /** Fold `ids` into bars, or unfold them all when they're all folded already. */
-  const toggleFold = (ids: readonly string[]) => {
-    const g = graphRef.current ?? graph;
-    const fold = g.nodes.some((n) => ids.includes(n.id) && !n.collapsed);
-    commit(foldNodes(g, ids, fold));
+    if (from && NODE_KINDS[kind].input) placeNode(kind, wx, wy - NODE_H / 2, from);
+    else placeNode(kind, wx - NODE_W / 2, wy - NODE_H / 2);
   };
 
   const deleteSelected = () => {
@@ -624,7 +616,7 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     const c = canvas.getBoundingClientRect();
     const mid = at ? toWorld(at.x, at.y) : toWorld(c.left + c.width / 2, c.top + c.height / 2);
     const xs = clip.nodes.map((n) => n.x), ys = clip.nodes.map((n) => n.y);
-    putCards(clip, mid.x - (Math.min(...xs) + Math.max(...xs) + NODE_W) / 2, mid.y - (Math.min(...ys) + Math.max(...ys)) / 2 - HEAD_H, keep);
+    putCards(clip, mid.x - (Math.min(...xs) + Math.max(...xs) + NODE_W) / 2, mid.y - (Math.min(...ys) + Math.max(...ys) + NODE_H) / 2, keep);
   };
   const duplicateSelected = () => {
     const clip = copyNodes(graph, selNodes);
@@ -635,7 +627,7 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     putCards(clip, k, k);
   };
 
-  // ── Pointer: pan the background, drag a card by its head, draw a link from a port ──
+  // ── Pointer: pan the background, drag a card, draw a link from a port ──
 
   const capture = (e: React.PointerEvent) => {
     try { canvasRef.current?.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
@@ -674,13 +666,11 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     const w = toWorld(e.clientX, e.clientY);
     setSelLink(null);
     if (!add) setSelNodes([]);
-    boxHeightsRef.current = cardHeights(); // measured once, not on every move of the box
     setBox({ x0: w.x, y0: w.y, x1: w.x, y1: w.y, base: add ? selNodes : [], hit: [] });
     capture(e);
   };
 
-  const onHeadDown = (e: React.PointerEvent, node: GraphNode) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+  const onCardDown = (e: React.PointerEvent, node: GraphNode) => {
     e.stopPropagation();
     focusCanvas();
     // ⇧/⌘/Ctrl-click: in or out of the selection, no drag.
@@ -743,7 +733,7 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
       });
     } else if (box) {
       const w = toWorld(e.clientX, e.clientY);
-      const hit = nodesInBox(graph.nodes, boxHeightsRef.current, { x: box.x0, y: box.y0 }, w);
+      const hit = nodesInBox(graph.nodes, { x: box.x0, y: box.y0 }, w);
       setBox({ ...box, x1: w.x, y1: w.y, hit });
     } else if (linkDrag) {
       const w = toWorld(e.clientX, e.clientY);
@@ -757,10 +747,14 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     const drag = nodeDragRef.current;
     nodeDragRef.current = null;
     if (drag?.moved && graphRef.current) commit(graphRef.current);
-    else if (drag?.only) selectNodes([drag.only]);
+    else if (drag) {
+      // A click: its settings open.
+      if (drag.only) selectNodes([drag.only]);
+      setPanelOpen(true);
+    }
     if (box) {
       // Every card the box touches joins the selection (a click without a drag: none).
-      const hit = nodesInBox(graph.nodes, boxHeightsRef.current, { x: box.x0, y: box.y0 }, { x: box.x1, y: box.y1 });
+      const hit = nodesInBox(graph.nodes, { x: box.x0, y: box.y0 }, { x: box.x1, y: box.y1 });
       const moved = Math.abs(box.x1 - box.x0) > 2 || Math.abs(box.y1 - box.y0) > 2;
       selectNodes([...new Set([...box.base, ...(moved ? hit : [])])]);
       setBox(null);
@@ -853,6 +847,12 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
       openSearch(inside ? p.x : c.left + c.width / 2, inside ? p.y : c.top + c.height / 3);
       return;
     }
+    // Enter on a selected card: its settings (a button in focus keeps its own Enter).
+    if (e.key === "Enter" && !mod && selNodes.length === 1 && (atBody || e.target === canvasRef.current)) {
+      e.preventDefault();
+      openSettings(selNodes[0]);
+      return;
+    }
     // The Menu key and ⇧F10 (Windows): the right-click menu of what's selected.
     if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
       e.preventDefault();
@@ -866,7 +866,7 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
       });
       const first = graph.nodes.find((n) => selNodes.includes(n.id));
       const la = selLink && nodeIds.get(selLink.from), lb = selLink && nodeIds.get(selLink.to);
-      if (first) setMenu({ ...at(first.x + 24, first.y + HEAD_H), on: "cards" });
+      if (first) setMenu({ ...at(first.x + 24, first.y + NODE_H / 2), on: "cards" });
       else if (selLink && la && lb) { const m = midpoint(portPoint(la, selLink.port), portPoint(lb, "in")); setMenu({ ...at(m.x, m.y), on: "link", link: selLink }); }
       else setMenu({ x: c.left + c.width / 2, y: c.top + c.height / 3, on: "canvas" });
       return;
@@ -952,9 +952,8 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     }
     if (menu.on === "cards") {
       const linked = graph.links.some((l) => selNodes.includes(l.from) || selNodes.includes(l.to));
-      const folding = graph.nodes.some((n) => selNodes.includes(n.id) && !n.collapsed);
       return [
-        { label: folding ? t("Collapse") : t("Expand"), act: () => toggleFold(selNodes) },
+        { label: t("Settings"), keys: IS_MAC ? "↩" : "Enter", act: () => openSettings(selNodes[0]), off: selNodes.length !== 1 },
         "sep",
         { label: t("Duplicate"), keys: `${modKey}D`, act: duplicateSelected },
         { label: t("Copy"), keys: `${modKey}C`, act: () => { copySelected(); } },
@@ -997,7 +996,6 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
 
   return (
     <CanvasFocus.Provider value={focusCanvas}>
-    <CanvasZoom.Provider value={view.zoom}>
     {/* data-esc: the canvas has something an Esc cancels — Focus mode (App) leaves it be. */}
     <div className="nv-view" data-path={path} ref={rootRef} onKeyDown={onKeyDown}
       onFocus={(e) => { tabFocusRef.current = Date.now() - tabAtRef.current < 500 ? e.target : null; }}
@@ -1126,10 +1124,6 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
             // Pressed on the background, and still over it: a card's own double click comes
             // here too (the canvas holds the pointer while a card is pressed).
             const over = document.elementFromPoint(e.clientX, e.clientY);
-            // On a block's head (not its buttons): the block folds into a bar, or opens again.
-            const head = over instanceof Element && !isControl(over) ? over.closest(".nv-node-head") : null;
-            const folded = head?.closest<HTMLElement>("[data-node-id]")?.dataset.nodeId;
-            if (folded) { toggleFold([folded]); return; }
             if (!bgDownRef.current || !(over instanceof Element) || over.closest(".nv-node, .nv-link-hit, .nv-link-del, .nv-sheet, .nv-search")) return;
             openSearch(e.clientX, e.clientY);
           }}
@@ -1231,8 +1225,8 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
               const spec = NODE_KINDS[node.kind];
               const isSel = selNodes.includes(node.id) || !!box?.hit.includes(node.id);
               const linkedIn = graph.links.some((l) => l.to === node.id);
-              const foot = <NodeFooter node={node} c={fields} unlinked={spec.input && !linkedIn} />;
-              const summary = node.collapsed ? nodeSummary(node) : "";
+              const warns = nodeWarns(node, fields, spec.input && !linkedIn);
+              const summary = nodeSummary(node);
               // While a link is drawn: the cards it can't go into dim; the one under the
               // pointer that takes it has its input lit — not the card, which read as selected.
               const linking = linkDrag && linkDrag.from !== node.id
@@ -1241,119 +1235,75 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
                 <div
                   key={node.id}
                   data-node-id={node.id}
-                  className={`nv-node nv-node--${spec.category}${node.collapsed ? " nv-node--bar" : ""}${isSel ? " nv-node--selected" : ""}${linking}`}
-                  style={{ left: node.x, top: node.y, width: NODE_W, ...(node.collapsed ? { height: BAR_H } : {}) }}
+                  className={`nv-node${warns.length ? " nv-node--warn" : ""}${isSel ? " nv-node--selected" : ""}${linking}`}
+                  style={{ left: node.x, top: node.y, width: NODE_W, height: NODE_H }}
+                  title={[...warns, summary, kindHint(node.kind)].filter(Boolean).join("\n\n")}
                   onContextMenu={(e) => {
                     e.stopPropagation();
-                    // A text field keeps the system's own menu (cut, copy, paste).
-                    if (isTextField(e.target)) return;
                     e.preventDefault();
                     if (Date.now() - keyMenuAtRef.current < 1000) return;
                     if (!selNodes.includes(node.id)) selectNodes([node.id]);
                     setMenu({ x: e.clientX, y: e.clientY, on: "cards" });
                   }}
-                  // Tab into one of its fields: this card is the one ⌫ and ⌘Z act on, and
-                  // it comes on screen (a click into a field leaves the view be).
-                  onFocus={() => {
-                    if (!selNodes.includes(node.id)) selectNodes([node.id]);
-                    if (Date.now() - tabAtRef.current < 500) showCards([node.id]);
-                  }}
                   onPointerDown={(e) => {
                     if (startPan(e)) return;
                     // ⌃-click on a Mac is a right click: its menu, not a toggle.
                     if (IS_MAC && e.ctrlKey && e.button === 0) { e.stopPropagation(); return; }
-                    // Anywhere in the card but a field, a button or a port it's picked up —
-                    // as by its head (⇧/⌘ toggles it in the selection); a 30px head was the
-                    // only handle.
-                    if (e.button === 0 && !isControl(e.target)) { onHeadDown(e, node); return; }
+                    // Anywhere in the card but its × or a port it's picked up (⇧/⌘ toggles
+                    // it in the selection).
+                    if (e.button === 0) { onCardDown(e, node); return; }
                     e.stopPropagation();
+                    focusCanvas();
                     if (!selNodes.includes(node.id)) selectNodes([node.id]);
-                    // A click in the card (not in a field) keeps the canvas's keys: ⌘Z, Delete.
-                    if (!isTyping(e.target) && !(e.target as HTMLElement).closest("button, .nv-picker, .nv-suggest")) focusCanvas();
                   }}
                 >
-                  <div
-                    className="nv-node-head"
-                    style={{ height: node.collapsed ? BAR_H : HEAD_H }}
-                    title={node.collapsed && summary ? `${kindHint(node.kind)}\n\n${summary}` : kindHint(node.kind)}
-                  >
-                    {/* Out of the Tab order, as the ×: Space there pressed the button. */}
-                    <button className="nv-node-fold" tabIndex={-1} title={node.collapsed ? t("Expand") : t("Collapse")} aria-expanded={!node.collapsed}
-                      onPointerDown={(e) => e.stopPropagation()} onClick={() => toggleFold([node.id])}>{node.collapsed ? "▸" : "▾"}</button>
-                    {node.collapsed ? (
-                      <span className="nv-node-titles">
-                        <span className="nv-node-title">{kindTitle(node.kind)}</span>
-                        {summary && <span className="nv-node-sum">{summary}</span>}
-                      </span>
-                    ) : (
-                      <span className="nv-node-title">{kindTitle(node.kind)}</span>
-                    )}
-                    {/* Out of the Tab order: the first stop was this ×, and Space deleted the block. */}
-                    <button className="nv-node-del" tabIndex={-1} title={t("Delete block")} onPointerDown={(e) => e.stopPropagation()} onClick={() => {
-                      commit(removeNode(graph, node.id));
-                      setSelNodes((ids) => ids.filter((id) => id !== node.id));
-                      setSelLink((l) => (l && (l.from === node.id || l.to === node.id) ? null : l));
-                    }}>×</button>
-                  </div>
-                  {node.collapsed ? (
-                    // Folded: the dots on the bar's edges, where portPoint puts the links' ends.
-                    <>
-                      {spec.input && (
-                        <div className="nv-row nv-row--in nv-bar-port" style={{ top: portPoint(node, "in").y - node.y }}>
-                          <span
-                            className={`nv-port nv-port--in${linkedIn ? "" : " nv-port--free"}`}
-                            title={linkedIn ? t("Drag to unhook the link") : t("Notes come in here")}
-                            onPointerDown={(e) => onInPortDown(e, node)}
-                          />
-                        </div>
-                      )}
-                      {spec.outputs.map((port) => (
-                        <div key={port} className="nv-row nv-row--out nv-bar-port" style={{ top: portPoint(node, port).y - node.y }}>
-                          <span
-                            className={`nv-port nv-port--${port}${graph.links.some((l) => l.from === node.id && l.port === port) ? "" : " nv-port--free"}`}
-                            title={`${portLabel(port)} — ${t("Drag to another block")}`}
-                            onPointerDown={(e) => onOutPortDown(e, node, port)}
-                          />
-                        </div>
-                      ))}
-                    </>
-                  ) : <>
+                  <KindIcon kind={node.kind} />
+                  <span className="nv-node-titles">
+                    <span className="nv-node-title">{kindTitle(node.kind)}</span>
+                    {/* Nothing set yet: what it waits for, in a few words. */}
+                    {(summary || warns[0]) && <span className={`nv-node-sum${summary ? "" : " nv-warn"}`}>{summary || gist(warns[0])}</span>}
+                  </span>
+                  {warns.length > 0 && <span className="nv-node-badge">!</span>}
+                  {/* Out of the Tab order: the first stop was this ×, and Space deleted the block. */}
+                  <button className="nv-node-del" tabIndex={-1} title={t("Delete block")} onPointerDown={(e) => e.stopPropagation()} onClick={() => {
+                    commit(removeNode(graph, node.id));
+                    setSelNodes((ids) => ids.filter((id) => id !== node.id));
+                    setSelLink((l) => (l && (l.from === node.id || l.to === node.id) ? null : l));
+                  }}>×</button>
+                  {spec.input && (
+                    <span
+                      className={`nv-port nv-port--in${linkedIn ? "" : " nv-port--free"}`}
+                      style={{ top: portPoint(node, "in").y - node.y }}
+                      title={linkedIn ? t("Drag to unhook the link") : t("Notes come in here")}
+                      onPointerDown={(e) => onInPortDown(e, node)}
+                    />
+                  )}
                   {spec.outputs.map((port) => {
                     const n = count(node, port);
                     const free = !graph.links.some((l) => l.from === node.id && l.port === port);
                     return (
-                      <div key={port} className="nv-row nv-row--out" style={{ height: ROW_H }}>
-                        {n && (
-                          <span className="nv-count" title={[
+                      <div key={port} className="nv-out" style={{ top: portPoint(node, port).y - node.y }}>
+                        {/* A dot with no link is a ring (Unreal, n8n): what's linked is filled. */}
+                        <span
+                          className={`nv-port nv-port--${port}${free ? " nv-port--free" : ""}`}
+                          title={`${portLabel(port)} — ${t("Drag to another block")}`}
+                          onPointerDown={(e) => onOutPortDown(e, node, port)}
+                        />
+                        {/* On the link itself, as it leaves the dot: which notes, and how many. */}
+                        {(n || port !== "out") && (
+                          <span className={`nv-out-label nv-out-label--${port}`} title={n && [
                             tp("Run now: {n} note here|Run now: {n} notes here", n.length),
                             saveFed.get(node.id) === "saved" ? t("On a save only the note saved goes through")
                               : saveFed.get(node.id) === "ticks" ? t("On a save only the notes ticked in the note saved go through") : "",
                             n.length ? names(n) : "",
-                          ].filter(Boolean).join("\n")}>{n.length}</span>
+                          ].filter(Boolean).join("\n")}>
+                            {port !== "out" && portLabel(port)}
+                            {n && <span className="nv-count">{n.length}</span>}
+                          </span>
                         )}
-                        <span className="nv-row-label">{portLabel(port)}</span>
-                        {/* A dot with no link is a ring (Unreal, n8n): what's linked is filled. */}
-                        <span
-                          className={`nv-port nv-port--${port}${free ? " nv-port--free" : ""}`}
-                          title={t("Drag to another block")}
-                          onPointerDown={(e) => onOutPortDown(e, node, port)}
-                        />
                       </div>
                     );
                   })}
-                  {spec.input && (
-                    <div className="nv-row nv-row--in" style={{ height: ROW_H }}>
-                      <span
-                        className={`nv-port nv-port--in${linkedIn ? "" : " nv-port--free"}`}
-                        title={linkedIn ? t("Drag to unhook the link") : t("Notes come in here")}
-                        onPointerDown={(e) => onInPortDown(e, node)}
-                      />
-                      <span className="nv-row-label">{portLabel("in")}</span>
-                    </div>
-                  )}
-                  <div className="nv-node-body"><NodeFields node={node} c={fields} /></div>
-                  {foot && <div className="nv-node-foot">{foot}</div>}
-                  </>}
                 </div>
               );
             })}
@@ -1402,6 +1352,11 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
             </div>
           )}
         </div>
+        {openNode && (
+          <NodePanel key={openNode.id} node={openNode} c={fields} unlinked={NODE_KINDS[openNode.kind].input && !graph.links.some((l) => l.to === openNode.id)}
+            // The canvas takes the keys first: a field being typed in keeps what's typed as it's left.
+            onClose={() => { focusCanvas(); setPanelOpen(false); }} />
+        )}
         {showReport && <NodeReport key={`${reportTab}:${reportOpened}`} initialTab={reportTab} plan={plan} log={log} vaultPath={vaultPath} onUndo={onUndoRun} onOpenNote={onOpenNote} emptyText={onNoteOnly ? onNoteHint : undefined} />}
         {/* On the right: the canvas, where the graph is, takes the middle of the window. */}
         <NodePalette viewRef={rootRef} onDrop={dropBlock} />
@@ -1428,7 +1383,6 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
       )}
 
     </div>
-    </CanvasZoom.Provider>
     </CanvasFocus.Provider>
   );
 }

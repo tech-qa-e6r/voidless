@@ -37,7 +37,7 @@ import {
   CONFIRM_CHANGES_OVER, approveText, approvedOnly, checkApproval, graphBehaviour, graphEditedHere,
   graphFingerprint, isTextApproved, mustAsk, notApprovedHere, startsOnItsOwn, textFingerprint,
 } from "../../alt-text-editor/src/automation/nodeTrust";
-import { addNode, connect, emptyGraph, foldNodes, moveNode, parseGraph, serializeGraph, setParam, type NodeGraph } from "../../alt-text-editor/src/automation/nodeGraph";
+import { addNode, connect, emptyGraph, moveNode, parseGraph, serializeGraph, setParam, type NodeGraph } from "../../alt-text-editor/src/automation/nodeGraph";
 import { dueScheduleNodes } from "../../alt-text-editor/src/automation/nodeRun";
 import { vaultFileContents } from "../../alt-text-editor/src/vaultFiles";
 
@@ -86,8 +86,7 @@ describe("fingerprint — what a graph does, not where its cards sit", () => {
   });
   it("blocks folded into bars: the same graph (approval stays)", async () => {
     const g = sweep("Archive");
-    const folded = foldNodes(g, g.nodes.map((n) => n.id), true);
-    expect(folded.nodes.every((n) => n.collapsed)).toBe(true);
+    const folded = { ...g, nodes: g.nodes.map((n) => ({ ...n, collapsed: true as const })) };
     expect(await graphFingerprint(folded)).toBe(await graphFingerprint(g));
     // …and as the file the canvas writes, read back.
     expect(await graphFingerprint(parseGraph(serializeGraph(folded)))).toBe(await graphFingerprint(g));

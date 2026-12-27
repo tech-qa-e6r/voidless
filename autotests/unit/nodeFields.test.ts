@@ -3,7 +3,7 @@ import { createElement, type ReactElement } from "react";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { NodeFields, NodeFooter, nodeSummary, type FieldsContext } from "../../alt-text-editor/src/automation/NodeFields";
+import { NodeFields, NodeFooter, nodeSummary, nodeWarns, type FieldsContext } from "../../alt-text-editor/src/automation/NodeFields";
 import { addNode, emptyGraph, setParam, type NodeKind } from "../../alt-text-editor/src/automation/nodeGraph";
 
 // What a card's fields say under a note's name, as the canvas draws them (no DOM: the
@@ -44,7 +44,7 @@ describe("the block search's greyed rows (ui-2)", () => {
   });
 });
 
-describe("nodeSummary — a folded block's line of what it's set to", () => {
+describe("nodeSummary — a card's line of what its block is set to", () => {
   const block = (kind: NodeKind, params: Record<string, string | number | boolean | string[]>) => {
     let g = emptyGraph();
     const made = addNode(g, kind, 0, 0); g = made.graph;
@@ -59,15 +59,32 @@ describe("nodeSummary — a folded block's line of what it's set to", () => {
     expect(nodeSummary(block("words", { op: "less", n: 5 }))).toBe("fewer than 5 words");
     expect(nodeSummary(block("text", { where: "name", op: "contains", value: "draft" }))).toBe("name contains draft");
   });
-  it("a source its folder (the whole vault: /), an action where it goes", () => {
+  it("a source its folder (a schedule: when, first), an action where it goes", () => {
     expect(nodeSummary(block("saved", { folder: "Movies" }))).toBe("Movies");
-    expect(nodeSummary(block("saved", {}))).toBe("/");
-    expect(nodeSummary(block("saved", { folder: "Movies", except: ["Movies/Ok"] }))).toBe("Movies −1");
-    expect(nodeSummary(block("notes", { folder: "Inbox", time: "9:05" }))).toBe("Inbox 09:05");
+    expect(nodeSummary(block("saved", {}))).toBe("Whole vault");
+    expect(nodeSummary(block("saved", { folder: "Movies", except: ["Movies/Ok"] }))).toBe("Movies · 1 exception");
+    expect(nodeSummary(block("notes", { time: "9:05", days: ["sa"], except: ["A", "B"] }))).toBe("Sat · 09:05 · 2 exceptions");
+    expect(nodeSummary(block("notes", { folder: "Inbox" }))).toBe("Every day · when opened · Inbox");
     expect(nodeSummary(block("move", { folder: "Movies/Ok" }))).toBe("→ Movies/Ok");
     expect(nodeSummary(block("append", { file: "Logs/Done.md" }))).toBe("→ Done");
     expect(nodeSummary(block("appendText", { text: "\n## Plan\nmore" }))).toBe("## Plan");
     expect(nodeSummary(block("trash", {}))).toBe("");
+  });
+});
+
+describe("nodeWarns — what puts the orange mark on a card", () => {
+  const warns = (kind: NodeKind, params: Record<string, string> = {}, more: Partial<FieldsContext> = {}) => {
+    const made = addNode(emptyGraph(), kind, 0, 0);
+    const node = Object.entries(params).reduce((g, [k, v]) => setParam(g, made.id, k, v), made.graph).nodes[0];
+    return nodeWarns(node, { ...c, ...more, ...(more.warnings ? { warnings: new Map([[node.id, ["Built wrong"]]]) } : {}) });
+  };
+  it("a block still missing a setting, and one that has it", () => {
+    expect(warns("move")).toEqual(["Pick a folder — until then it does nothing"]);
+    expect(warns("move", { folder: "Archive" })).toEqual([]);
+    expect(warns("saved")).toEqual([]);
+  });
+  it("all of them: a typo in a variable, how the graph is built", () => {
+    expect(warns("appendText", { text: "{{nmae}}" }, { warnings: new Map() })).toEqual(["Not a variable or a field of any note: {{nmae}}", "Built wrong"]);
   });
 });
 

@@ -65,7 +65,7 @@ export function NodeCheatSheet() {
       </div>
       <div className="nv-sheet-cols">
         {columns.map(([cat, head, rows]) => (
-          <div key={cat} className={`nv-sheet-col nv-sheet-col--${cat}`}>
+          <div key={cat} className={`nv-sheet-col nv-cat--${cat}`}>
             <div className="nv-sheet-head">{head}</div>
             {/* ⌘P and the Trash under the names Windows gives them, as the blocks say. */}
             {rows.map((row) => <div key={row} className="nv-sheet-row">{sheetRow(onThisOs(row))}</div>)}
@@ -77,7 +77,7 @@ export function NodeCheatSheet() {
       </div>
       <div className="nv-sheet-line">{t("Drag from a block's dot to link it — let go on the empty canvas to pick the next block right there. / finds any block.")}</div>
       <div className="nv-sheet-line">{t("Drag on the empty canvas to select; move around with two fingers, the middle button or Space + drag.")}</div>
-      <div className="nv-sheet-line">{t("Too many blocks? A double click on a block's title (or its ▾) folds it into a bar that says what it's set to; the right-click menu folds all the selected ones.")}</div>
+      <div className="nv-sheet-line">{t("Click a block (or press Enter on a selected one) to set it up in the panel on the right; its card sums the settings up.")}</div>
     </>
   );
 }
