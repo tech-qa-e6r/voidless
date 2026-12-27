@@ -299,7 +299,7 @@
 /* A narrow window: the canvas keeps its room, the blocks to add wait till the panel closes. */
 .nv-main { container-type: inline-size; }
 @container (max-width: 680px) { .nv-props ~ .nv-palette { display: none; } }
-@container (max-width: 920px) { .nv-props ~ .nv-report ~ .nv-palette { display: none; } }
+@container (max-width: 960px) { .nv-props ~ .nv-report ~ .nv-palette { display: none; } }
 
 .nv-dim { color: #8a857c; }
 .nv-link-btn {
