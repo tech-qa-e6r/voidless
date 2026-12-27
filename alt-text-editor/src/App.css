@@ -445,6 +445,14 @@ html, body, #root {
 .file-item.directory.active { color: #d4a555; }
 .file-item.directory.active::after,
 .file-item.directory.selected::after { background: #2d251a; border-color: rgba(164, 101, 0, 0.5); }
+/* Every state of a folder is drawn on the button; the row behind it stays clear. */
+.file-item.directory.selected:not(.active) { background: transparent; }
+.file-item.directory.drag-over { background: transparent !important; outline: none; }
+.file-item.directory.drag-over::after { background: #33270f; border: 1px dashed rgba(164, 101, 0, 0.8); }
+@keyframes folder-flash-text { 25%, 75% { color: #e0a44d; } }
+@keyframes folder-flash { 25%, 75% { background: rgba(164, 101, 0, 0.4); border-color: #a46500; } }
+.file-item.directory.flash { animation-name: folder-flash-text; }
+.file-item.directory.flash::after { animation: folder-flash 0.5s ease-in-out 2; }
 
 /* Twisty: dim by default so a long folder list stays calm, brighter under the
    cursor. Files render the same empty slot to keep names aligned. */
