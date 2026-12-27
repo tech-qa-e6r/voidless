@@ -38,7 +38,7 @@ Support: [GitHub Issues](https://github.com/tech-qa-e6r/voidless/issues)
 7. **Card beside the board + table view** — Click a card → it opens beside the board, ready to write in; Esc closes it. From the keyboard: arrows move between cards, Space shows or hides a card, ⌥← / ⌥→ moves it to the next column. Right-click a card → move, rename, delete. **Table** on the board's bar → notes as rows; ▾ in a column header fills that field for all of them, **Filter…** and **Folders** narrow the list.
 
 ![[guide-10-card-open.webp|900]]
-![[guide-10-card-menu.webp|294]]
+![[guide-10-card-menu.webp|264]]
 ![[guide-10-table-view.webp|900]]
 
 8. **Node + automations** — At the foot of the sidebar → **Node** → a canvas. Drag blocks from the right and link them: where notes come from (**On save**, **On schedule**, **Made today**, **Ticked links**, **From ⌘P** — or a note's right-click menu), filters that split them into yes and no (**YAML field**, **Tag**, **Date**, **Tasks**…), then what happens to them (**Create note** + **Add text**, **Move**, **Set field**, **Rename**, **Log a line**, **Reminder**, **List**). The numbers on the ports show what **Run now** would touch; **Report** lists it note by note and keeps the past runs with **Undo**. The **AI** block puts its version below each note — **Compare…** on it shows both, and you take only what you tick. Not sure where to start? **Examples**.

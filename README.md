@@ -153,7 +153,7 @@ Click a card → it opens beside the board, ready to write in; Esc closes it. Fr
 
 ![A card open beside the board](alt-text-editor/src/demo/guide/guide-10-card-open.webp)
 
-<img src="alt-text-editor/src/demo/guide/guide-10-card-menu.webp" width="294" alt="The card menu">
+<img src="alt-text-editor/src/demo/guide/guide-10-card-menu.webp" width="264" alt="The card menu">
 
 ![The table view](alt-text-editor/src/demo/guide/guide-10-table-view.webp)
 
