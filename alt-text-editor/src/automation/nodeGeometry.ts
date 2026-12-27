@@ -7,6 +7,8 @@ import { NODE_KINDS, type GraphNode, type PortName } from "./nodeGraph";
 /** Wide enough for the longest Russian name beside its icon ("Без входящих ссылок"). */
 export const NODE_W = 200;
 export const NODE_H = 64;
+/** What's written at an output ("yes 412") reaches this far past the card. */
+export const OUT_ROOM = 64;
 export const GRID = 10;
 export const ZOOM_MIN = 0.4;
 export const ZOOM_MAX = 1.6;

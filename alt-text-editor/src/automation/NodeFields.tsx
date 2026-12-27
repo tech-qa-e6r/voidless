@@ -633,8 +633,12 @@ export function nodeSummary(node: GraphNode): string {
       return s("field") ? join(s("field"), opLabel(op), op === "empty" || op === "notEmpty" ? "" : s("value")) : "";
     }
     case "setField": {
-      const op = s("op");
-      return s("field") ? join(s("field"), pick(op, [["set", t("set to")], ["ifEmpty", t("set if empty")], ["clear", t("remove")]]), op === "clear" ? "" : s("value")) : "";
+      if (!s("field")) return "";
+      // Where it's written comes first: filters read only YAML, and a long value cuts the end.
+      const op = s("op"), where = s("where") === "yaml" ? "YAML" : capital(t("text"));
+      const what = op === "clear" ? join(t("remove"), s("field"))
+        : op === "ifEmpty" ? join(s("field"), t("set if empty"), s("value")) : `${s("field")}: ${s("value")}`;
+      return `${where} · ${what}`;
     }
     case "tag":
       return s("tag") ? `#${s("tag").replace(/^#/, "")}` : "";
@@ -658,7 +662,11 @@ export function nodeSummary(node: GraphNode): string {
     }
     case "limit": {
       const n = num(p.n, 10);
-      return join(String(n), tp("note|notes", n), pick(s("sort"), [["changed", t("by date changed")], ["created", t("by date created")], ["name", t("by name")]]));
+      const asc = s("order") === "asc";
+      // "First N" is the title: the number alone leaves room for which end comes first, then the date it goes by; a name's A → Z says both.
+      const by = s("sort") === "name" ? [asc ? "A → Z" : "Z → A"]
+        : [asc ? t("oldest first") : t("newest first"), s("sort") === "created" ? t("by date created") : t("by date changed")];
+      return [String(n), ...by].join(" · ");
     }
     case "newNote":
       return join(`→ ${s("folder") || "/"}`, s("name"));
@@ -724,7 +732,7 @@ export function NodeFooter({ node, c, unlinked = false }: { node: GraphNode; c: 
       {unknownWarn}
       {built.map((w) => <React.Fragment key={w}>{warn(w)}</React.Fragment>)}
       {said}
-      {unlinked && <span className="nv-dim">{t("Not connected — drag a link here from another block's dot")}</span>}
+      {unlinked && warn(t("Not connected — drag a link here from another block's dot"))}
     </>
   );
 }

@@ -59,6 +59,16 @@ describe("nodeSummary — a card's line of what its block is set to", () => {
     expect(nodeSummary(block("words", { op: "less", n: 5 }))).toBe("fewer than 5 words");
     expect(nodeSummary(block("text", { where: "name", op: "contains", value: "draft" }))).toBe("name contains draft");
   });
+  it("First N says which end it takes, Set field where it writes", () => {
+    expect(nodeSummary(block("limit", { sort: "changed", order: "desc", n: 10 }))).toBe("10 · newest first · by date changed");
+    expect(nodeSummary(block("limit", { sort: "created", order: "asc", n: 1 }))).toBe("1 · oldest first · by date created");
+    expect(nodeSummary(block("limit", { sort: "name", order: "desc", n: 5 }))).toBe("5 · Z → A");
+    expect(nodeSummary(block("setField", { field: "status", op: "set", value: "done", where: "yaml" }))).toBe("YAML · status: done");
+    expect(nodeSummary(block("setField", { field: "status", op: "set", value: "done", where: "text" }))).toBe("Text · status: done");
+    expect(nodeSummary(block("setField", { field: "status", op: "ifEmpty", value: "inbox", where: "yaml" }))).toBe("YAML · status set if empty inbox");
+    expect(nodeSummary(block("setField", { field: "status", op: "clear", value: "x", where: "yaml" }))).toBe("YAML · remove status");
+    expect(nodeSummary(block("setField", { where: "yaml" }))).toBe("");
+  });
   it("a source its folder (a schedule: when, first), an action where it goes", () => {
     expect(nodeSummary(block("saved", { folder: "Movies" }))).toBe("Movies");
     expect(nodeSummary(block("saved", {}))).toBe("Whole vault");
@@ -82,6 +92,11 @@ describe("nodeWarns — what puts the orange mark on a card", () => {
     expect(warns("move")).toEqual(["Pick a folder — until then it does nothing"]);
     expect(warns("move", { folder: "Archive" })).toEqual([]);
     expect(warns("saved")).toEqual([]);
+  });
+  it("nothing linked into it", () => {
+    const node = addNode(emptyGraph(), "trash", 0, 0).graph.nodes[0];
+    expect(nodeWarns(node, c, true)).toEqual(["Not connected — drag a link here from another block's dot"]);
+    expect(nodeWarns(node, c)).toEqual([]);
   });
   it("all of them: a typo in a variable, how the graph is built", () => {
     expect(warns("appendText", { text: "{{nmae}}" }, { warnings: new Map() })).toEqual(["Not a variable or a field of any note: {{nmae}}", "Built wrong"]);

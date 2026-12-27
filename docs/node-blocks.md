@@ -169,7 +169,7 @@ Finished notes leave for the archive, the rest are listed in one note.
 - The bar says **Off** — a new automation starts off. (Run now works anyway.)
 - The action is linked from no instead of yes (or the other way round).
 - A block has an empty field — it says so at its foot (“…until then it does nothing”).
-- Nothing is linked into the block — its foot says “Not connected”.
+- Nothing is linked into the block — it has an orange mark, and its foot says “Not connected”.
 - **List** points at a note you already have, with text of your own — it won't write over it (“That note has your own text — it stays as it is”). Give it a new name; the block makes the note.
 - The list's own note never comes out of a source, so it doesn't list itself.
 - **On schedule** with a time like `9` — it wants `09:00`; the field is outlined until then.

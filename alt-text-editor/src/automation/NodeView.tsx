@@ -33,7 +33,7 @@ import {
   type PortName,
 } from "./nodeGraph";
 import {
-  GRID, HOME_VIEW, NODE_H, NODE_W,
+  GRID, HOME_VIEW, NODE_H, NODE_W, OUT_ROOM,
   curve, fitView as fitNodes, freeSpot, midpoint, nodesInBox, portPoint, revealView, snap, zoomAround,
 } from "./nodeGeometry";
 import { kindHint, kindTitle, onThisOs, portLabel } from "./nodeLabels";
@@ -457,14 +457,20 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
     const fields = [...rootRef.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(".nv-props input.nv-input, .nv-props textarea") ?? []];
     (fields.find((f) => !f.value) ?? fields[0])?.focus({ preventScroll: true });
   });
-  // The panel takes a strip off the canvas's right: a card that was under it is moved out,
-  // no further than it takes — the rest of the time the canvas stays where it is.
-  React.useLayoutEffect(() => {
+  // The panel takes a strip off the canvas's right: a card that was under it is moved out
+  // with what's written at its outputs, no further than it takes — the rest of the time the
+  // canvas stays where it is.
+  const clearOfPanel = (node: GraphNode) => {
     const canvas = canvasRef.current;
-    if (!canvas || !openNode || nodeDragRef.current) return;
+    if (!canvas) return;
     const v = viewRef.current;
-    const over = (openNode.x + NODE_W) * v.zoom + v.x + 16 - canvas.clientWidth;
+    const right = node.x + NODE_W + (NODE_KINDS[node.kind].outputs.length ? OUT_ROOM : 0);
+    const over = right * v.zoom + v.x + 16 - canvas.clientWidth;
     if (over > 0) setView({ ...v, x: v.x - over });
+  };
+  // Not under a pressed pointer (it may be a drag): a click does it as it's let go.
+  React.useLayoutEffect(() => {
+    if (openNode && !nodeDragRef.current) clearOfPanel(openNode);
   }, [openNode?.id]);
 
   React.useLayoutEffect(() => {
@@ -751,6 +757,7 @@ export function NodeView({ path, content, vaultPath, folders, notes, templates, 
       // A click: its settings open.
       if (drag.only) selectNodes([drag.only]);
       setPanelOpen(true);
+      if (openNode) clearOfPanel(openNode); // the panel was open already: nothing else moves the card out
     }
     if (box) {
       // Every card the box touches joins the selection (a click without a drag: none).
